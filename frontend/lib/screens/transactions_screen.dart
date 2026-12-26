@@ -392,10 +392,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                           'split_method': 'equal',
                           'participant_ids': selectedIds.toList(),
                         });
+                        final messenger = ScaffoldMessenger.of(context);
                         await state.refreshAll();
                         if (ctx.mounted) {
                           Navigator.pop(ctx);
-                          ScaffoldMessenger.of(context).showSnackBar(
+                          messenger.showSnackBar(
                             const SnackBar(content: Text('Linked to squad & split equally!')),
                           );
                         }

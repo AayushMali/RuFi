@@ -20,7 +20,10 @@ class ApiClient {
       : baseUrl = baseUrl ?? _defaultBaseUrl();
 
   static String _defaultBaseUrl() {
-    if (kIsWeb) return 'http://127.0.0.1:8080/api/v1';
+    if (kIsWeb) {
+      final host = Uri.base.host.isNotEmpty ? Uri.base.host : '127.0.0.1';
+      return 'http://$host:8080/api/v1';
+    }
     if (defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:8080/api/v1';
     }
@@ -40,7 +43,9 @@ class ApiClient {
   }
 
   Future<dynamic> get(String path) async {
-    final res = await http.get(Uri.parse('$baseUrl$path'), headers: _headers());
+    final res = await http
+        .get(Uri.parse('$baseUrl$path'), headers: _headers())
+        .timeout(const Duration(seconds: 6));
     return _decode(res);
   }
 

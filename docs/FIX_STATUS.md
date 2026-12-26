@@ -24,6 +24,15 @@ Source Report: [Tester/TESTER_REPORT.md](file:///Users/aayushmali/Developer/Proj
 | Desktop 2-Column Bento Grid (`>= 900px`) | Confirmed | Implemented — Pending TESTER Verification | Constrained layouts via `RuFiPageContainer` (`maxWidth: 1100–1180`) and built a 2-column Bento Grid on `HomeScreen` + `BudgetsScreen` to eliminate empty desktop whitespace. |
 | Data Visualizations & MoM Delta Pill | Confirmed | Implemented — Pending TESTER Verification | Added `_PulseRingPainter` on `HomeScreen`, `_AllocationRingPainter` donut chart + legend on `BudgetsScreen`, and `▲/▼ % vs last mo` StatusPills. |
 
+## Batch-4 Structural & Theme Redesign (Implemented — Pending TESTER Verification)
+
+| Item | Classification | Status | Implementation & Test Evidence |
+|---|---|---|---|
+| Distinct Full-Viewport `ThemeVisualSpec` | Confirmed | Implemented — Pending TESTER Verification | Added `ThemeVisualSpec` per theme (`cyber-shinobi`, `crimson-spirit`, `emerald-mecha`, `sakura-blade`, `moonlight-alchemy`, `astral-ronin`) with distinct multi-stop `bgTop`/`bgBottom` gradients, `glowPrimary`/`glowSecondary` radial orbs, `cardSurface`, and chart palettes. |
+| Top Glass Command Bar (No Admin Sidebar) | Confirmed | Implemented — Pending TESTER Verification | Replaced the 264px left sidebar in `app_shell.dart` with a sleek **Top Glass Command Bar** featuring floating navigation pills, active theme switcher pill, month badge, `+ Quick Action` CTA, and avatar. |
+| 3-Tier Command Center `HomeScreen` | Confirmed | Implemented — Pending TESTER Verification | Tier 1: Split Anime Identity + Net Worth & Cashflow Sparkline (`_CashflowSparklinePainter`); Tier 2: Bank Account Cards + Budget Pulse Donut + Squads; Tier 3: Recent Activity Feed + Inline Quick SMS Paste Box (`SmsImportScreen(initialText: ...)`). |
+| `transactions_screen.dart` lint & single-port web serving | Confirmed | Implemented — Pending TESTER Verification | Fixed `use_build_context_synchronously` in `transactions_screen.dart`, added `ServeDir("../frontend/build/web")` fallback in `backend/src/lib.rs`, and restarted `rufi-backend` on `0.0.0.0:8080`. |
+
 ## Latest Verification Run
 - `cargo test` (unit): **7 passed; 0 failed**
 - `cargo test` (`regression_suite.rs`): **1 passed; 0 failed** (1.62s)

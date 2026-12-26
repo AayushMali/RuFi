@@ -11,26 +11,55 @@ class RuFiAmbientBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppStateProvider>();
-    final theme = state.activeTheme;
-    final start = AppTheme.hexToColor(theme?.bannerGradientStart ?? '#31105E');
-    final end = AppTheme.hexToColor(theme?.bannerGradientEnd ?? '#0E7490');
-    final bg = Theme.of(context).scaffoldBackgroundColor;
+    final spec = AppTheme.specFor(state.user?.themeId);
 
     return Container(
       decoration: BoxDecoration(
-        color: bg,
-        gradient: RadialGradient(
-          center: const Alignment(-0.7, -0.85),
-          radius: 1.45,
-          colors: [
-            start.withValues(alpha: 0.24),
-            end.withValues(alpha: 0.12),
-            bg,
-          ],
-          stops: const [0.0, 0.45, 1.0],
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [spec.bgTop, spec.bgBottom],
         ),
       ),
-      child: child,
+      child: Stack(
+        children: [
+          Positioned(
+            top: -120,
+            left: -80,
+            child: Container(
+              width: 420,
+              height: 420,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    spec.glowPrimary.withValues(alpha: 0.28),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: -140,
+            right: -60,
+            child: Container(
+              width: 460,
+              height: 460,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    spec.glowSecondary.withValues(alpha: 0.22),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+          ),
+          child,
+        ],
+      ),
     );
   }
 }
@@ -39,7 +68,7 @@ class RuFiPageContainer extends StatelessWidget {
   final Widget child;
   final double maxWidth;
 
-  const RuFiPageContainer({super.key, required this.child, this.maxWidth = 1180});
+  const RuFiPageContainer({super.key, required this.child, this.maxWidth = 1200});
 
   @override
   Widget build(BuildContext context) {
@@ -76,7 +105,7 @@ class RuFiCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
     final surface = Theme.of(context).colorScheme.surface;
-    final border = accentBorder ?? primary.withValues(alpha: 0.24);
+    final border = accentBorder ?? primary.withValues(alpha: 0.30);
 
     Widget content = Material(
       color: Colors.transparent,
@@ -90,7 +119,7 @@ class RuFiCard extends StatelessWidget {
 
     if (hudCorners) {
       content = CustomPaint(
-        painter: _HudCornersPainter(color: primary.withValues(alpha: 0.65)),
+        painter: _HudCornersPainter(color: primary.withValues(alpha: 0.75)),
         child: content,
       );
     }
@@ -98,14 +127,14 @@ class RuFiCard extends StatelessWidget {
     return Container(
       margin: margin,
       decoration: BoxDecoration(
-        color: surface.withValues(alpha: 0.92),
+        color: surface.withValues(alpha: 0.88),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: border, width: 1),
+        border: Border.all(color: border, width: 1.1),
         boxShadow: glow
             ? [
                 BoxShadow(
-                  color: primary.withValues(alpha: 0.16),
-                  blurRadius: 24,
+                  color: primary.withValues(alpha: 0.22),
+                  blurRadius: 26,
                   offset: const Offset(0, 8),
                 ),
               ]
@@ -131,7 +160,6 @@ class _HudCornersPainter extends CustomPainter {
     const len = 14.0;
     const pad = 6.0;
 
-    // Top-left
     canvas.drawPath(
       Path()
         ..moveTo(pad, pad + len)
@@ -139,7 +167,6 @@ class _HudCornersPainter extends CustomPainter {
         ..lineTo(pad + len, pad),
       paint,
     );
-    // Top-right
     canvas.drawPath(
       Path()
         ..moveTo(size.width - pad - len, pad)
@@ -147,7 +174,6 @@ class _HudCornersPainter extends CustomPainter {
         ..lineTo(size.width - pad, pad + len),
       paint,
     );
-    // Bottom-left
     canvas.drawPath(
       Path()
         ..moveTo(pad, size.height - pad - len)
@@ -155,7 +181,6 @@ class _HudCornersPainter extends CustomPainter {
         ..lineTo(pad + len, size.height - pad),
       paint,
     );
-    // Bottom-right
     canvas.drawPath(
       Path()
         ..moveTo(size.width - pad - len, size.height - pad)

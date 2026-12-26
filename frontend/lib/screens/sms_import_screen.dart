@@ -9,7 +9,9 @@ import '../widgets/anime_avatar.dart';
 import '../widgets/rufi_widgets.dart';
 
 class SmsImportScreen extends StatefulWidget {
-  const SmsImportScreen({super.key});
+  final String? initialText;
+
+  const SmsImportScreen({super.key, this.initialText});
 
   @override
   State<SmsImportScreen> createState() => _SmsImportScreenState();
@@ -21,6 +23,15 @@ class _SmsImportScreenState extends State<SmsImportScreen> {
   bool _parsing = false;
   bool _importing = false;
   String? _statusMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialText != null && widget.initialText!.trim().isNotEmpty) {
+      _smsController.text = widget.initialText!;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _parseSms());
+    }
+  }
 
   @override
   void dispose() {
