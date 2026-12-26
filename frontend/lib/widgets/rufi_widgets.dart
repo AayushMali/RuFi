@@ -107,93 +107,35 @@ class RuFiCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
     final surface = Theme.of(context).colorScheme.surface;
-    final border = accentBorder ?? primary.withValues(alpha: 0.30);
-
-    Widget content = Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Padding(padding: padding, child: child),
-      ),
-    );
-
-    if (hudCorners) {
-      content = CustomPaint(
-        painter: _HudCornersPainter(color: primary.withValues(alpha: 0.75)),
-        child: content,
-      );
-    }
+    final border = accentBorder ?? Colors.white.withValues(alpha: 0.1);
 
     return Container(
       margin: margin,
       decoration: BoxDecoration(
         color: surface.withValues(alpha: 0.88),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: border, width: 1.1),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: border, width: 1),
         boxShadow: glow
             ? [
                 BoxShadow(
-                  color: primary.withValues(alpha: 0.22),
-                  blurRadius: 26,
+                  color: primary.withValues(alpha: 0.18),
+                  blurRadius: 24,
                   offset: const Offset(0, 8),
                 ),
               ]
             : null,
       ),
-      child: content,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Padding(padding: padding, child: child),
+        ),
+      ),
     );
   }
-}
-
-class _HudCornersPainter extends CustomPainter {
-  final Color color;
-
-  _HudCornersPainter({required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 2
-      ..style = PaintingStyle.stroke;
-
-    const len = 14.0;
-    const pad = 6.0;
-
-    canvas.drawPath(
-      Path()
-        ..moveTo(pad, pad + len)
-        ..lineTo(pad, pad)
-        ..lineTo(pad + len, pad),
-      paint,
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(size.width - pad - len, pad)
-        ..lineTo(size.width - pad, pad)
-        ..lineTo(size.width - pad, pad + len),
-      paint,
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(pad, size.height - pad - len)
-        ..lineTo(pad, size.height - pad)
-        ..lineTo(pad + len, size.height - pad),
-      paint,
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(size.width - pad - len, size.height - pad)
-        ..lineTo(size.width - pad, size.height - pad)
-        ..lineTo(size.width - pad, size.height - pad - len),
-      paint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _HudCornersPainter oldDelegate) => oldDelegate.color != color;
 }
 
 class StatusPill extends StatelessWidget {
@@ -295,10 +237,72 @@ Future<T?> showRuFiSheet<T>({
   String? subtitle,
   required Widget Function(BuildContext ctx) builder,
 }) {
+  final isDesktop = MediaQuery.of(context).size.width >= 840;
+  final surface = Theme.of(context).colorScheme.surface;
+
+  if (isDesktop) {
+    return showDialog<T>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.68),
+      builder: (ctx) => Dialog(
+        backgroundColor: surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.14)),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480, maxHeight: 680),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                            ),
+                            if (subtitle != null) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                subtitle,
+                                style: const TextStyle(color: AppTheme.textMuted, fontSize: 13),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: const Icon(Icons.close_rounded, size: 20),
+                        tooltip: 'Close',
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  builder(ctx),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Theme.of(context).colorScheme.surface,
+    barrierColor: Colors.black.withValues(alpha: 0.65),
+    backgroundColor: surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
     ),

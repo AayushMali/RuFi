@@ -105,8 +105,10 @@ class _AppShellState extends State<AppShell> {
                 gradient: LinearGradient(colors: [spec.bgTop, spec.cardSurface]),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: selected ? Colors.white : spec.primary.withValues(alpha: 0.45),
-                  width: selected ? 2 : 1,
+                  color: selected
+                      ? spec.primary.withValues(alpha: 0.85)
+                      : Colors.white.withValues(alpha: 0.1),
+                  width: selected ? 1.8 : 1,
                 ),
               ),
               child: Row(
@@ -129,7 +131,11 @@ class _AppShellState extends State<AppShell> {
                       ],
                     ),
                   ),
-                  StatusPill(label: t.badgeLabel, color: spec.secondary),
+                  if (selected) ...[
+                    Icon(Icons.check_circle_rounded, color: spec.secondary, size: 18),
+                    const SizedBox(width: 8),
+                  ],
+                  StatusPill(label: t.badgeLabel, neutral: true),
                 ],
               ),
             ),

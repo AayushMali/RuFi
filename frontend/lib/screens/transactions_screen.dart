@@ -476,59 +476,48 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               onChanged: (v) => setState(() => _searchQuery = v.trim()),
             ),
           ),
-          if (state.accounts.isNotEmpty)
-            SizedBox(
-              height: 42,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: const Text('All Accounts'),
-                      selected: _selectedAccountId == null,
-                      onSelected: (_) {
-                        setState(() => _selectedAccountId = null);
-                        state.fetchTransactions();
+          SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              children: [
+                if (state.accounts.isNotEmpty) ...[
+                  _CalmFilterChip(
+                    label: 'All Accounts',
+                    selected: _selectedAccountId == null,
+                    onTap: () {
+                      setState(() => _selectedAccountId = null);
+                      state.fetchTransactions();
+                    },
+                  ),
+                  ...state.accounts.map(
+                    (a) => _CalmFilterChip(
+                      label: a.nickname,
+                      selected: _selectedAccountId == a.id,
+                      onTap: () {
+                        setState(() => _selectedAccountId = a.id);
+                        state.fetchTransactions(accountId: a.id);
                       },
                     ),
                   ),
-                  ...state.accounts.map(
-                    (a) => Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(a.nickname),
-                        selected: _selectedAccountId == a.id,
-                        onSelected: (_) {
-                          setState(() => _selectedAccountId = a.id);
-                          state.fetchTransactions(accountId: a.id);
-                        },
-                      ),
-                    ),
+                  Container(
+                    width: 1,
+                    height: 20,
+                    margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                    color: Colors.white.withValues(alpha: 0.14),
                   ),
                 ],
-              ),
-            ),
-          SizedBox(
-            height: 42,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: [
                 for (final item in const [
                   (null, 'All'),
                   ('personal', 'Personal'),
                   ('shared_receivable', 'Squad'),
                   ('transfer', 'Transfers'),
                 ])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: FilterChip(
-                      label: Text(item.$2),
-                      selected: _selectedKind == item.$1,
-                      onSelected: (_) => setState(() => _selectedKind = item.$1),
-                    ),
+                  _CalmFilterChip(
+                    label: item.$2,
+                    selected: _selectedKind == item.$1,
+                    onTap: () => setState(() => _selectedKind = item.$1),
                   ),
               ],
             ),
@@ -567,23 +556,27 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                               .where((c) => c.id == tx.categoryId)
                               .map((c) => c.name)
                               .firstOrNull;
+                          final acctName = state.accounts
+                              .where((a) => a.id == tx.bankAccountId)
+                              .map((a) => a.nickname)
+                              .firstOrNull;
                           return RuFiCard(
-                            margin: const EdgeInsets.only(bottom: 10),
-                            padding: const EdgeInsets.all(14),
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                             onTap: () => _showTransactionSheet(tx),
                             child: Row(
                               children: [
                                 Container(
-                                  padding: const EdgeInsets.all(10),
+                                  padding: const EdgeInsets.all(8),
                                   decoration: BoxDecoration(
                                     color: (isCredit ? AppTheme.positive : AppTheme.negative)
                                         .withValues(alpha: 0.14),
-                                    borderRadius: BorderRadius.circular(14),
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Icon(
                                     isCredit ? Icons.south_west_rounded : Icons.north_east_rounded,
                                     color: isCredit ? AppTheme.positive : AppTheme.negative,
-                                    size: 18,
+                                    size: 16,
                                   ),
                                 ),
                                 const SizedBox(width: 12),
@@ -599,35 +592,38 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                                       ),
-                                      const SizedBox(height: 4),
-                                      Wrap(
-                                        spacing: 6,
-                                        runSpacing: 4,
-                                        crossAxisAlignment: WrapCrossAlignment.center,
-                                        children: [
-                                          Text(
-                                            DateFormat('hh:mm a').format(tx.occurredAt.toLocal()),
-                                            style: const TextStyle(color: AppTheme.textMuted, fontSize: 11),
-                                          ),
-                                          if (cat != null)
-                                            StatusPill(label: cat.toUpperCase(), color: Theme.of(context).colorScheme.primary),
-                                          if (tx.source == 'sms_import')
-                                            const StatusPill(label: 'SMS', color: Color(0xFF22D3EE)),
-                                          if (tx.kind == 'shared_receivable')
-                                            const StatusPill(label: 'SQUAD', color: AppTheme.warning),
-                                          if (tx.kind == 'transfer')
-                                            const StatusPill(label: 'TRANSFER', color: AppTheme.positive),
-                                        ],
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${DateFormat('hh:mm a').format(tx.occurredAt.toLocal())}${tx.source == 'sms_import' ? ' • SMS' : ''}',
+                                        style: const TextStyle(color: AppTheme.textMuted, fontSize: 11),
                                       ),
                                     ],
                                   ),
                                 ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  '${isCredit ? '+' : '-'}${formatInr(tx.amount)}',
-                                  style: AppTheme.moneyBase.copyWith(
-                                    fontSize: 14,
-                                    color: isCredit ? AppTheme.positive : AppTheme.negative,
+                                if (cat != null || acctName != null) ...[
+                                  const SizedBox(width: 12),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      if (cat != null) StatusPill(label: cat.toUpperCase(), neutral: true),
+                                      if (acctName != null)
+                                        Padding(
+                                          padding: const EdgeInsets.only(top: 2),
+                                          child: Text(acctName, style: const TextStyle(color: AppTheme.textMuted, fontSize: 11)),
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                                const SizedBox(width: 16),
+                                SizedBox(
+                                  width: 112,
+                                  child: Text(
+                                    '${isCredit ? '+' : '-'}${formatInr(tx.amount)}',
+                                    textAlign: TextAlign.right,
+                                    style: AppTheme.moneyBase.copyWith(
+                                      fontSize: 14,
+                                      color: isCredit ? AppTheme.positive : AppTheme.negative,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -641,6 +637,51 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         ],
       ),
       ),
+      ),
+    );
+  }
+}
+
+class _CalmFilterChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _CalmFilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: selected
+                ? Colors.white.withValues(alpha: 0.12)
+                : Colors.white.withValues(alpha: 0.04),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: selected
+                  ? Colors.white.withValues(alpha: 0.3)
+                  : Colors.white.withValues(alpha: 0.08),
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected ? Colors.white : AppTheme.textMuted,
+            ),
+          ),
+        ),
       ),
     );
   }

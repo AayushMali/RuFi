@@ -40,24 +40,41 @@ class _HomeScreenState extends State<HomeScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(20, isWide ? 14 : 40, 20, 100),
         child: RuFiPageContainer(
-          maxWidth: 1240,
+          maxWidth: 1180,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // TIER 1: Top Hero Strip (Split: Anime Identity & Net Worth | Income vs Spend Sparkline)
               _TopHeroStrip(state: state, isWide: isWide),
-              const SizedBox(height: 18),
-
-              // TIER 2: Middle Row (Bank Account Cards | Budget Donut Pulse | Squad Net Standing)
+              const SizedBox(height: 16),
               if (isWide)
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(flex: 5, child: _AccountsSection(state: state, onNavigateTab: widget.onNavigateTab)),
+                    Expanded(
+                      flex: 7,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _AccountsSection(state: state, onNavigateTab: widget.onNavigateTab),
+                          const SizedBox(height: 16),
+                          _RecentActivityFeed(state: state, onNavigateTab: widget.onNavigateTab),
+                        ],
+                      ),
+                    ),
                     const SizedBox(width: 16),
-                    Expanded(flex: 4, child: _MonthlyPulseCard(state: state, onNavigateTab: widget.onNavigateTab)),
-                    const SizedBox(width: 16),
-                    Expanded(flex: 3, child: _SquadStandingCard(state: state, onNavigateTab: widget.onNavigateTab)),
+                    Expanded(
+                      flex: 5,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _MonthlyPulseCard(state: state, onNavigateTab: widget.onNavigateTab),
+                          const SizedBox(height: 16),
+                          _SquadStandingCard(state: state, onNavigateTab: widget.onNavigateTab),
+                          const SizedBox(height: 16),
+                          _InlineSmsPasteCard(controller: _inlineSmsCtrl, state: state),
+                        ],
+                      ),
+                    ),
                   ],
                 )
               else ...[
@@ -66,20 +83,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 _MonthlyPulseCard(state: state, onNavigateTab: widget.onNavigateTab),
                 const SizedBox(height: 14),
                 _SquadStandingCard(state: state, onNavigateTab: widget.onNavigateTab),
-              ],
-              const SizedBox(height: 18),
-
-              // TIER 3: Bottom Row (Recent Activity Feed | Inline Quick SMS Paste Box)
-              if (isWide)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(flex: 7, child: _RecentActivityFeed(state: state, onNavigateTab: widget.onNavigateTab)),
-                    const SizedBox(width: 16),
-                    Expanded(flex: 5, child: _InlineSmsPasteCard(controller: _inlineSmsCtrl, state: state)),
-                  ],
-                )
-              else ...[
+                const SizedBox(height: 14),
                 _InlineSmsPasteCard(controller: _inlineSmsCtrl, state: state),
                 const SizedBox(height: 14),
                 _RecentActivityFeed(state: state, onNavigateTab: widget.onNavigateTab),
@@ -139,7 +143,7 @@ class _TopHeroStrip extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      StatusPill(label: theme?.badgeLabel ?? 'SHINOBI', color: spec.secondary),
+                      StatusPill(label: theme?.badgeLabel ?? 'SHINOBI', neutral: true),
                     ],
                   ),
                   Text(
@@ -162,13 +166,26 @@ class _TopHeroStrip extends StatelessWidget {
           style: AppTheme.moneyBase.copyWith(fontSize: 34, color: Colors.white),
         ),
         if (summary != null) ...[
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
+          const SizedBox(height: 14),
+          Row(
             children: [
-              StatusPill(label: 'IN ${formatInr(summary.monthlyIncome)}', color: AppTheme.positive),
-              StatusPill(label: 'OUT ${formatInr(summary.totalPersonalSpent)}', color: spec.secondary),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('MONTHLY INCOME', style: TextStyle(color: Colors.white60, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
+                  const SizedBox(height: 2),
+                  Text(formatInr(summary.monthlyIncome), style: AppTheme.moneyBase.copyWith(fontSize: 15, color: AppTheme.positive)),
+                ],
+              ),
+              const SizedBox(width: 28),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('PERSONAL SPENT', style: TextStyle(color: Colors.white60, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
+                  const SizedBox(height: 2),
+                  Text(formatInr(summary.totalPersonalSpent), style: AppTheme.moneyBase.copyWith(fontSize: 15, color: Colors.white)),
+                ],
+              ),
             ],
           ),
         ],
@@ -190,13 +207,26 @@ class _TopHeroStrip extends StatelessWidget {
         SizedBox(
           height: 88,
           width: double.infinity,
-          child: CustomPaint(
-            painter: _CashflowSparklinePainter(
-              transactions: state.transactions.take(12).toList(),
-              lineColor: spec.secondary,
-              fillColor: spec.primary,
-            ),
-          ),
+          child: state.transactions.length < 2
+              ? Container(
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.04),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                  ),
+                  child: const Text(
+                    'Need 2+ transactions to plot cashflow trend',
+                    style: TextStyle(color: AppTheme.textMuted, fontSize: 12),
+                  ),
+                )
+              : CustomPaint(
+                  painter: _CashflowSparklinePainter(
+                    transactions: state.transactions.take(12).toList(),
+                    lineColor: spec.secondary,
+                    fillColor: spec.primary,
+                  ),
+                ),
         ),
         const SizedBox(height: 8),
         Row(
@@ -217,7 +247,7 @@ class _TopHeroStrip extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(20),
         gradient: LinearGradient(
           colors: [spec.bgTop, spec.cardSurface],
           begin: Alignment.topLeft,
@@ -230,14 +260,7 @@ class _TopHeroStrip extends StatelessWidget {
                 colorFilter: ColorFilter.mode(Colors.black.withValues(alpha: 0.55), BlendMode.darken),
               )
             : null,
-        border: Border.all(color: spec.primary.withValues(alpha: 0.55), width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: spec.primary.withValues(alpha: 0.24),
-            blurRadius: 28,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        border: Border.all(color: Colors.white.withValues(alpha: 0.14), width: 1),
       ),
       padding: const EdgeInsets.all(22),
       child: isWide
@@ -249,7 +272,7 @@ class _TopHeroStrip extends StatelessWidget {
                   width: 1,
                   height: 140,
                   margin: const EdgeInsets.symmetric(horizontal: 24),
-                  color: spec.primary.withValues(alpha: 0.3),
+                  color: Colors.white.withValues(alpha: 0.14),
                 ),
                 Expanded(flex: 5, child: sparklinePane),
               ],
@@ -279,20 +302,17 @@ class _CashflowSparklinePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final values = transactions.isEmpty
-        ? [100.0, 240.0, 180.0, 320.0, 280.0, 410.0]
-        : transactions.reversed
-            .map((t) => t.direction == 'credit' ? t.amount : -t.amount * 0.6)
-            .toList();
+    final values = transactions.reversed
+        .map((t) => t.direction == 'credit' ? t.amount : -t.amount * 0.6)
+        .toList();
 
-    // Build cumulative curve
     final points = <double>[];
     double acc = 0;
     for (final v in values) {
       acc += v;
       points.add(acc);
     }
-    if (points.length == 1) points.add(points.first);
+    if (points.length < 2) return;
 
     final minV = points.reduce(math.min);
     final maxV = points.reduce(math.max);
@@ -361,17 +381,17 @@ class _AccountsSection extends StatelessWidget {
               const Text('Bank Accounts', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
               Row(
                 children: [
-                  IconButton(
-                    tooltip: 'Self Transfer',
+                  OutlinedButton(
                     onPressed: () => TransactionsScreen.showTransferSheet(context),
-                    icon: Icon(Icons.swap_horiz_rounded, size: 19, color: secondary),
+                    child: const Text('Transfer'),
                   ),
+                  const SizedBox(width: 8),
                   TextButton(onPressed: () => onNavigateTab(4), child: const Text('Manage')),
                 ],
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           if (state.accounts.isEmpty)
             OutlinedButton.icon(
               onPressed: () => onNavigateTab(4),
@@ -380,7 +400,7 @@ class _AccountsSection extends StatelessWidget {
             )
           else
             SizedBox(
-              height: 132,
+              height: 128,
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
                 itemCount: state.accounts.length,
@@ -388,21 +408,23 @@ class _AccountsSection extends StatelessWidget {
                   final a = state.accounts[idx];
                   final digits = a.maskedAccount.replaceAll(RegExp(r'[^0-9]'), '');
                   return Container(
-                    width: 214,
+                    width: 220,
                     margin: const EdgeInsets.only(right: 10),
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(16),
                       gradient: LinearGradient(
                         colors: [
-                          primary.withValues(alpha: a.isPrimary ? 0.34 : 0.16),
+                          primary.withValues(alpha: a.isPrimary ? 0.28 : 0.12),
                           Theme.of(context).colorScheme.surface,
                         ],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
                       border: Border.all(
-                        color: a.isPrimary ? primary : primary.withValues(alpha: 0.28),
+                        color: a.isPrimary
+                            ? primary.withValues(alpha: 0.6)
+                            : Colors.white.withValues(alpha: 0.1),
                       ),
                     ),
                     child: Column(
@@ -414,7 +436,7 @@ class _AccountsSection extends StatelessWidget {
                           children: [
                             Row(
                               children: [
-                                Icon(Icons.sim_card_rounded, size: 16, color: secondary),
+                                Icon(Icons.sim_card_rounded, size: 15, color: secondary),
                                 const SizedBox(width: 6),
                                 Text(a.bankName, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
                               ],
@@ -427,10 +449,10 @@ class _AccountsSection extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              digits.isEmpty ? a.nickname : '•••• $digits',
+                              digits.isEmpty ? a.nickname : '${a.nickname} •••• $digits',
                               style: const TextStyle(color: AppTheme.textMuted, fontSize: 11),
                             ),
-                            if (a.isDemo) const StatusPill(label: 'DEMO', color: AppTheme.warning),
+                            if (a.isDemo) const StatusPill(label: 'DEMO', neutral: true),
                           ],
                         ),
                       ],
@@ -474,7 +496,6 @@ class _MonthlyPulseCard extends StatelessWidget {
     }
 
     return RuFiCard(
-      hudCorners: true,
       onTap: () => onNavigateTab(3),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -486,12 +507,12 @@ class _MonthlyPulseCard extends StatelessWidget {
               if (momLabel != null) StatusPill(label: momLabel, color: momColor),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           Row(
             children: [
               SizedBox(
-                width: 82,
-                height: 82,
+                width: 78,
+                height: 78,
                 child: CustomPaint(
                   painter: _PulseRingPainter(
                     ratio: pct.clamp(0.0, 1.0),
@@ -500,7 +521,7 @@ class _MonthlyPulseCard extends StatelessWidget {
                   child: Center(
                     child: Text(
                       '${(pct * 100).toStringAsFixed(0)}%',
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
                     ),
                   ),
                 ),
@@ -576,30 +597,12 @@ class _SquadStandingCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text('Squads', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-              StatusPill(label: '${state.groups.length} ACTIVE', neutral: true),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            state.groups.isEmpty
-                ? 'Start a squad or seed the 8-friend anime demo.'
-                : state.groups.map((g) => '• ${g.name}').take(3).join('\n'),
-            style: const TextStyle(color: AppTheme.textMuted, fontSize: 12, height: 1.5),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton(
-                  onPressed: () => onNavigateTab(2),
-                  child: const Text('Open'),
-                ),
-              ),
               const SizedBox(width: 8),
-              OutlinedButton(
+              StatusPill(label: '${state.groups.length} ACTIVE', neutral: true),
+              const Spacer(),
+              TextButton(
                 onPressed: () async {
                   await state.seedDemoSquad();
                   if (context.mounted) {
@@ -608,9 +611,24 @@ class _SquadStandingCard extends StatelessWidget {
                     );
                   }
                 },
-                child: const Text('Demo'),
+                child: const Text('Seed Demo', style: TextStyle(fontSize: 12)),
+              ),
+              const SizedBox(width: 4),
+              FilledButton(
+                onPressed: () => onNavigateTab(2),
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                ),
+                child: const Text('Open'),
               ),
             ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            state.groups.isEmpty
+                ? 'Start a squad or seed the 8-friend anime demo.'
+                : state.groups.map((g) => '• ${g.name}').take(3).join('\n'),
+            style: const TextStyle(color: AppTheme.textMuted, fontSize: 12, height: 1.5),
           ),
         ],
       ),
@@ -648,20 +666,22 @@ class _RecentActivityFeed extends StatelessWidget {
               final isCredit = tx.direction == 'credit';
               return ListTile(
                 contentPadding: EdgeInsets.zero,
+                dense: true,
                 onTap: () => onNavigateTab(1),
                 leading: CircleAvatar(
+                  radius: 17,
                   backgroundColor: (isCredit ? AppTheme.positive : AppTheme.negative).withValues(alpha: 0.16),
                   child: Icon(
                     isCredit ? Icons.south_west_rounded : Icons.north_east_rounded,
                     color: isCredit ? AppTheme.positive : AppTheme.negative,
-                    size: 18,
+                    size: 16,
                   ),
                 ),
                 title: Text(
                   tx.description.isEmpty ? (tx.counterparty ?? 'Transaction') : tx.description,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                 ),
                 subtitle: Text(
                   '${DateFormat('dd MMM, hh:mm a').format(tx.occurredAt.toLocal())} • ${tx.kind}',
@@ -670,7 +690,7 @@ class _RecentActivityFeed extends StatelessWidget {
                 trailing: Text(
                   '${isCredit ? '+' : '-'}${formatInr(tx.amount)}',
                   style: AppTheme.moneyBase.copyWith(
-                    fontSize: 14,
+                    fontSize: 13,
                     color: isCredit ? AppTheme.positive : AppTheme.negative,
                   ),
                 ),
@@ -692,7 +712,7 @@ class _InlineSmsPasteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final secondary = Theme.of(context).colorScheme.secondary;
     return RuFiCard(
-      hudCorners: true,
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -708,16 +728,16 @@ class _InlineSmsPasteCard extends StatelessWidget {
             'Paste any bank SMS alert here to parse and log immediately.',
             style: TextStyle(color: AppTheme.textMuted, fontSize: 12),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           TextField(
             controller: controller,
-            maxLines: 4,
+            maxLines: 3,
             decoration: const InputDecoration(
               hintText: 'e.g. Your A/c XX1234 is debited by Rs.450.00 towards UPI payment to Rahul.',
             ),
           ),
           const SizedBox(height: 12),
-          FilledButton.icon(
+          FilledButton(
             onPressed: () {
               final text = controller.text.trim();
               Navigator.push(
@@ -725,8 +745,7 @@ class _InlineSmsPasteCard extends StatelessWidget {
                 MaterialPageRoute(builder: (_) => SmsImportScreen(initialText: text)),
               );
             },
-            icon: const Icon(Icons.document_scanner_rounded, size: 18),
-            label: const Text('Parse & Review'),
+            child: const Text('Parse & Review'),
           ),
         ],
       ),

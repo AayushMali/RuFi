@@ -56,6 +56,14 @@ Source Report: [Tester/TESTER_REPORT.md](file:///Users/aayushmali/Developer/Proj
 | Web release `DEV_LOGIN` prefill | Confirmed | Implemented — Pending TESTER Verification | Updated `auth_screen.dart` to check `kDebugMode \|\| bool.fromEnvironment('DEV_LOGIN')` and rebuilt `build/web` with `--dart-define=DEV_LOGIN=true`. |
 | `SegmentedButton` selected text contrast | Confirmed | Implemented — Pending TESTER Verification | Set explicit `foregroundColor` (`Colors.white` when selected, `textMuted` otherwise) in `AppTheme.buildDarkTheme` (`theme.dart`). |
 
+## Batch-8 Home, Transactions & Centered Desktop Modals (Implemented — Pending TESTER Verification)
+
+| Item | Classification | Status | Implementation & Test Evidence |
+|---|---|---|---|
+| Uniform Card Borders & 7/5 Home Grid | Confirmed | Implemented — Pending TESTER Verification | Removed HUD corner brackets from `Budget Pulse` & `Quick SMS Import`; aligned `HomeScreen` desktop grid into clean 7/5 columns; added `< 2` transactions empty state for Cashflow Sparkline, proper `MONTHLY INCOME` / `PERSONAL SPENT` hierarchy, compact `Squads` header actions, and unclipped `Parse & Review` button. |
+| Single-Row Calm Filters & Dense Rows (`transactions_screen.dart`) | Confirmed | Implemented — Pending TESTER Verification | Merged Account + Kind filter chips into a single horizontal bar with divider, styled active filters in calm neutral dark-gray, tightened row padding (`vertical: 10`), and added right-aligned Category/Account column. |
+| Centered Desktop `showRuFiSheet` & Soft Theme Ring | Confirmed | Implemented — Pending TESTER Verification | `showRuFiSheet` renders a centered `Dialog` (`maxWidth: 480`, `×` close button, darkened `68%` backdrop) on `width >= 840px`; active theme card uses `spec.primary` border + checkmark icon. |
+
 ## Latest Verification Run
 - `cargo test` (unit): **7 passed; 0 failed**
 - `cargo test` (`regression_suite.rs`): **1 passed; 0 failed** (1.62s)
