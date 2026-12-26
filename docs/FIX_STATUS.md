@@ -16,8 +16,16 @@ Source Report: [Tester/TESTER_REPORT.md](file:///Users/aayushmali/Developer/Proj
 | Flutter deprecation cleanup | Confirmed | Done | Replaced `withOpacity` -> `withValues(alpha: ...)` and `value:` -> `initialValue:` across all screens/widgets. |
 | Full UI/UX Redesign (Section 5 of Report) | Confirmed | Implemented — Pending TESTER Verification | Theme-driven `AppTheme.buildDarkTheme`, tabular money typography, `RuFiCard`/`StatusPill`/`EmptyStateView`/`showRuFiSheet` bottom sheets, Discord-style desktop rail, debit-card account carousel, date-grouped transactions, compact SMS review cards, Guild header + tabbed Squad view, custom-painted Budget allocation ring, and 16:9 Profile banner + Anime Theme Gallery. |
 
+## Batch-3 UI/UX Visual Overhaul (Implemented — Pending TESTER Verification)
+
+| Item | Classification | Status | Implementation & Test Evidence |
+|---|---|---|---|
+| Dramatic Anime Theme Transformation | Confirmed | Implemented — Pending TESTER Verification | Added `RuFiAmbientBackground` radial theme wash, theme-tinted `RuFiCard` borders/glows, HUD corner brackets (`_HudCornersPainter`), and instant optimistic `AppStateProvider.switchTheme` + sidebar switcher. |
+| Desktop 2-Column Bento Grid (`>= 900px`) | Confirmed | Implemented — Pending TESTER Verification | Constrained layouts via `RuFiPageContainer` (`maxWidth: 1100–1180`) and built a 2-column Bento Grid on `HomeScreen` + `BudgetsScreen` to eliminate empty desktop whitespace. |
+| Data Visualizations & MoM Delta Pill | Confirmed | Implemented — Pending TESTER Verification | Added `_PulseRingPainter` on `HomeScreen`, `_AllocationRingPainter` donut chart + legend on `BudgetsScreen`, and `▲/▼ % vs last mo` StatusPills. |
+
 ## Latest Verification Run
 - `cargo test` (unit): **7 passed; 0 failed**
-- `cargo test` (`regression_suite.rs`): **1 passed; 0 failed** (1.71s)
+- `cargo test` (`regression_suite.rs`): **1 passed; 0 failed** (1.62s)
 - `flutter analyze --no-fatal-infos --no-fatal-warnings`: **exit 0**
 - `flutter test`: **2 passed; 0 failed**

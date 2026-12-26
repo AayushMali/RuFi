@@ -84,6 +84,53 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
+  void _openThemeSwitcherSheet(BuildContext context, AppStateProvider state) {
+    showRuFiSheet(
+      context: context,
+      title: 'Switch Anime Theme',
+      subtitle: 'Instantly re-skin the entire RuFi interface',
+      builder: (ctx) => Column(
+        children: state.themes.map((t) {
+          final selected = t.id == state.user?.themeId;
+          final s = AppTheme.hexToColor(t.bannerGradientStart);
+          final e = AppTheme.hexToColor(t.bannerGradientEnd);
+          return GestureDetector(
+            onTap: () async {
+              Navigator.pop(ctx);
+              await state.switchTheme(t);
+            },
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [s, e]),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: selected ? Colors.white : Colors.white.withValues(alpha: 0.14),
+                  width: selected ? 2 : 1,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(t.name, style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white)),
+                        Text(t.tagline, style: const TextStyle(fontSize: 11, color: Colors.white70)),
+                      ],
+                    ),
+                  ),
+                  StatusPill(label: t.badgeLabel, color: Colors.white),
+                ],
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppStateProvider>();
@@ -91,6 +138,7 @@ class _AppShellState extends State<AppShell> {
     final theme = state.activeTheme;
     final gradStart = AppTheme.hexToColor(theme?.bannerGradientStart ?? '#31105E');
     final gradEnd = AppTheme.hexToColor(theme?.bannerGradientEnd ?? '#0E7490');
+    final primary = Theme.of(context).colorScheme.primary;
 
     final pages = [
       HomeScreen(onNavigateTab: (i) => setState(() => _selectedIndex = i)),
@@ -102,104 +150,124 @@ class _AppShellState extends State<AppShell> {
 
     if (isDesktop) {
       return Scaffold(
-        body: Row(
-          children: [
-            Container(
-              width: 256,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                border: Border(right: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
-              ),
-              child: Column(
-                children: [
-                  Container(
-                    margin: const EdgeInsets.all(14),
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: [gradStart, gradEnd]),
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Row(
-                      children: [
-                        AnimeAvatar(
-                          displayName: state.user?.displayName ?? 'User',
-                          avatarUrl: state.user?.avatarUrl,
-                          accentHex: state.user?.accentColor ?? '#7C3AED',
-                          serverOrigin: state.api.serverOrigin,
-                          radius: 20,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                state.user?.displayName ?? '',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white),
-                              ),
-                              const SizedBox(height: 2),
-                              StatusPill(label: theme?.badgeLabel ?? 'SHINOBI', color: Colors.white),
-                            ],
+        body: RuFiAmbientBackground(
+          child: Row(
+            children: [
+              Container(
+                width: 264,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.9),
+                  border: Border(right: BorderSide(color: primary.withValues(alpha: 0.2))),
+                ),
+                child: Column(
+                  children: [
+                    Container(
+                      margin: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(colors: [gradStart, gradEnd]),
+                        borderRadius: BorderRadius.circular(18),
+                        boxShadow: [
+                          BoxShadow(
+                            color: primary.withValues(alpha: 0.25),
+                            blurRadius: 16,
+                            offset: const Offset(0, 6),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: FilledButton.icon(
-                      onPressed: () => _openQuickAddSheet(context),
-                      icon: const Icon(Icons.add_rounded),
-                      label: const Text('Quick Action'),
-                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Expanded(
-                    child: ListView.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      itemCount: _destinations.length,
-                      itemBuilder: (context, idx) {
-                        final item = _destinations[idx];
-                        final selected = idx == _selectedIndex;
-                        final primary = Theme.of(context).colorScheme.primary;
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 4),
-                          decoration: BoxDecoration(
-                            color: selected ? primary.withValues(alpha: 0.16) : Colors.transparent,
-                            borderRadius: BorderRadius.circular(14),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          AnimeAvatar(
+                            displayName: state.user?.displayName ?? 'User',
+                            avatarUrl: state.user?.avatarUrl,
+                            accentHex: state.user?.accentColor ?? '#7C3AED',
+                            serverOrigin: state.api.serverOrigin,
+                            radius: 20,
                           ),
-                          child: ListTile(
-                            leading: Icon(item.icon, color: selected ? primary : AppTheme.textMuted),
-                            title: Text(
-                              item.label,
-                              style: TextStyle(
-                                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                                color: selected ? Colors.white : AppTheme.textMuted,
-                              ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  state.user?.displayName ?? '',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white),
+                                ),
+                                const SizedBox(height: 2),
+                                StatusPill(label: theme?.badgeLabel ?? 'SHINOBI', color: Colors.white),
+                              ],
                             ),
-                            onTap: () => setState(() => _selectedIndex = idx),
                           ),
-                        );
-                      },
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      child: FilledButton.icon(
+                        onPressed: () => _openQuickAddSheet(context),
+                        icon: const Icon(Icons.add_rounded),
+                        label: const Text('Quick Action'),
+                        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Expanded(
+                      child: ListView.builder(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        itemCount: _destinations.length,
+                        itemBuilder: (context, idx) {
+                          final item = _destinations[idx];
+                          final selected = idx == _selectedIndex;
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 4),
+                            decoration: BoxDecoration(
+                              color: selected ? primary.withValues(alpha: 0.18) : Colors.transparent,
+                              borderRadius: BorderRadius.circular(14),
+                              border: selected
+                                  ? Border.all(color: primary.withValues(alpha: 0.4))
+                                  : null,
+                            ),
+                            child: ListTile(
+                              leading: Icon(item.icon, color: selected ? primary : AppTheme.textMuted),
+                              title: Text(
+                                item.label,
+                                style: TextStyle(
+                                  fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                                  color: selected ? Colors.white : AppTheme.textMuted,
+                                ),
+                              ),
+                              onTap: () => setState(() => _selectedIndex = idx),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: OutlinedButton.icon(
+                        onPressed: () => _openThemeSwitcherSheet(context, state),
+                        icon: Icon(Icons.palette_rounded, size: 18, color: primary),
+                        label: Text(theme?.name ?? 'Switch Theme', overflow: TextOverflow.ellipsis),
+                        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(42)),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            Expanded(child: pages[_selectedIndex]),
-          ],
+              Expanded(child: pages[_selectedIndex]),
+            ],
+          ),
         ),
       );
     }
 
     return Scaffold(
-      body: pages[_selectedIndex],
+      body: RuFiAmbientBackground(child: pages[_selectedIndex]),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openQuickAddSheet(context),
-        backgroundColor: Theme.of(context).colorScheme.primary,
+        backgroundColor: primary,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_rounded),
         label: const Text('Quick Add', style: TextStyle(fontWeight: FontWeight.w700)),

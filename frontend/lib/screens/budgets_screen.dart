@@ -233,8 +233,269 @@ class BudgetsScreen extends StatelessWidget {
     final state = context.watch<AppStateProvider>();
     final summary = state.budgetSummary;
     final primary = Theme.of(context).colorScheme.primary;
+    final secondary = Theme.of(context).colorScheme.secondary;
+    final isWide = MediaQuery.of(context).size.width >= 900;
+
+    final prev = summary?.previousMonthSpent ?? 0.0;
+    String? momLabel;
+    Color momColor = AppTheme.positive;
+    if (summary != null && prev > 0) {
+      final deltaPct = ((summary.totalPersonalSpent - prev) / prev) * 100;
+      momLabel = deltaPct >= 0
+          ? '▲ ${deltaPct.toStringAsFixed(0)}% vs ${summary.previousMonth}'
+          : '▼ ${(-deltaPct).toStringAsFixed(0)}% vs ${summary.previousMonth}';
+      momColor = deltaPct > 0 ? AppTheme.negative : AppTheme.positive;
+    }
+
+    final palette = [primary, secondary, AppTheme.positive, AppTheme.warning];
+
+    Widget leftPane = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        RuFiCard(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              IconButton(onPressed: () => _changeMonth(state, -1), icon: const Icon(Icons.chevron_left_rounded)),
+              Text(state.selectedMonth, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              IconButton(onPressed: () => _changeMonth(state, 1), icon: const Icon(Icons.chevron_right_rounded)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        RuFiCard(
+          hudCorners: true,
+          glow: true,
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('MONTHLY SALARY', style: TextStyle(color: AppTheme.textMuted, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8)),
+                    const SizedBox(height: 4),
+                    Text(formatInr(summary?.monthlyIncome ?? 0), style: AppTheme.moneyBase.copyWith(fontSize: 26)),
+                  ],
+                ),
+              ),
+              FilledButton.icon(
+                onPressed: () => _setMonthlyIncomeSheet(context, state),
+                icon: const Icon(Icons.edit_rounded, size: 16),
+                label: const Text('Edit'),
+              ),
+            ],
+          ),
+        ),
+        if (summary != null && summary.buckets.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          RuFiCard(
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Allocation Breakdown', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                    if (momLabel != null) StatusPill(label: momLabel, color: momColor),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 136,
+                      height: 136,
+                      child: CustomPaint(
+                        painter: _AllocationRingPainter(buckets: summary.buckets, palette: palette),
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                summary.monthlyIncome > 0
+                                    ? '${((summary.totalPersonalSpent / summary.monthlyIncome) * 100).clamp(0, 999).toStringAsFixed(0)}%'
+                                    : '0%',
+                                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 22),
+                              ),
+                              const Text('UTILIZED', style: TextStyle(color: AppTheme.textMuted, fontSize: 10, fontWeight: FontWeight.w700)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 20),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (int i = 0; i < summary.buckets.length; i++)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 10,
+                                    height: 10,
+                                    decoration: BoxDecoration(
+                                      color: palette[i % palette.length],
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      '${summary.buckets[i].bucket} (${summary.buckets[i].percentage.toStringAsFixed(0)}%)',
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+
+    Widget rightPane = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text('Budgeting Rules', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            if (summary?.activeRule != null)
+              TextButton.icon(
+                onPressed: () => _ruleSheet(context, state, existing: summary!.activeRule),
+                icon: const Icon(Icons.edit_rounded, size: 16),
+                label: const Text('Edit Active'),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 82,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            itemCount: state.budgetRules.length,
+            itemBuilder: (_, idx) {
+              final rule = state.budgetRules[idx];
+              return GestureDetector(
+                onTap: () async {
+                  try {
+                    await state.api.post('/budgets/rules/${rule.id}/select');
+                    await state.fetchBudgetRules();
+                    await state.fetchBudgetSummary();
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+                    }
+                  }
+                },
+                child: Container(
+                  width: 196,
+                  margin: const EdgeInsets.only(right: 10),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: rule.isSelected
+                        ? primary.withValues(alpha: 0.22)
+                        : Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: rule.isSelected ? primary : primary.withValues(alpha: 0.2),
+                      width: rule.isSelected ? 1.8 : 1,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        rule.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                      ),
+                      Text(
+                        rule.allocations.map((a) => '${a.bucket} ${a.percentage.toStringAsFixed(0)}%').join(' • '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: AppTheme.textMuted, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 16),
+        if (summary != null)
+          ...List.generate(summary.buckets.length, (i) {
+            final b = summary.buckets[i];
+            final ratio = b.allocatedAmount > 0
+                ? (b.utilizedAmount / b.allocatedAmount).clamp(0.0, 1.0)
+                : (b.utilizedAmount > 0 ? 1.0 : 0.0);
+            final over = b.remainingAmount < 0;
+            final barColor = over ? AppTheme.negative : palette[i % palette.length];
+            return RuFiCard(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        '${b.bucket} (${b.percentage.toStringAsFixed(0)}%)',
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                      ),
+                      Text(
+                        '${formatInr(b.utilizedAmount)} / ${formatInr(b.allocatedAmount)}',
+                        style: AppTheme.moneyBase.copyWith(fontSize: 13, color: AppTheme.textMuted),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(
+                      value: ratio,
+                      minHeight: 8,
+                      color: barColor,
+                      backgroundColor: Colors.white.withValues(alpha: 0.08),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    over ? 'Over by ${formatInr(-b.remainingAmount)}' : 'Remaining: ${formatInr(b.remainingAmount)}',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: over ? AppTheme.negative : AppTheme.positive),
+                  ),
+                ],
+              ),
+            );
+          }),
+        const SizedBox(height: 10),
+        const Text('Categories', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: state.categories
+              .map((c) => StatusPill(label: '${c.name} • ${c.bucket}', color: primary))
+              .toList(),
+        ),
+      ],
+    );
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: const Text('Budgets & Rules'),
         actions: [
@@ -250,228 +511,28 @@ class BudgetsScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
-        children: [
-          RuFiCard(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                IconButton(
-                  onPressed: () => _changeMonth(state, -1),
-                  icon: const Icon(Icons.chevron_left_rounded),
-                ),
-                Text(state.selectedMonth, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                IconButton(
-                  onPressed: () => _changeMonth(state, 1),
-                  icon: const Icon(Icons.chevron_right_rounded),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          RuFiCard(
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('MONTHLY SALARY', style: TextStyle(color: AppTheme.textMuted, fontSize: 11, fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 4),
-                      Text(
-                        formatInr(summary?.monthlyIncome ?? 0),
-                        style: AppTheme.moneyBase.copyWith(fontSize: 24),
-                      ),
-                    ],
-                  ),
-                ),
-                FilledButton.icon(
-                  onPressed: () => _setMonthlyIncomeSheet(context, state),
-                  icon: const Icon(Icons.edit_rounded, size: 16),
-                  label: const Text('Edit'),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('Budgeting Rules', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-              if (summary?.activeRule != null)
-                TextButton.icon(
-                  onPressed: () => _ruleSheet(context, state, existing: summary!.activeRule),
-                  icon: const Icon(Icons.edit_rounded, size: 16),
-                  label: const Text('Edit Active'),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 82,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: state.budgetRules.length,
-              itemBuilder: (_, idx) {
-                final rule = state.budgetRules[idx];
-                return GestureDetector(
-                  onTap: () async {
-                    try {
-                      await state.api.post('/budgets/rules/${rule.id}/select');
-                      await state.fetchBudgetRules();
-                      await state.fetchBudgetSummary();
-                    } catch (e) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
-                      }
-                    }
-                  },
-                  child: Container(
-                    width: 196,
-                    margin: const EdgeInsets.only(right: 10),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: rule.isSelected
-                          ? primary.withValues(alpha: 0.18)
-                          : Theme.of(context).colorScheme.surface,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: rule.isSelected ? primary : Colors.white.withValues(alpha: 0.08),
-                        width: rule.isSelected ? 1.6 : 1,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          rule.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                        ),
-                        Text(
-                          rule.allocations.map((a) => '${a.bucket} ${a.percentage.toStringAsFixed(0)}%').join(' • '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: AppTheme.textMuted, fontSize: 11),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 18),
-          if (summary != null) ...[
-            if (summary.buckets.isNotEmpty)
-              RuFiCard(
-                margin: const EdgeInsets.only(bottom: 14),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 96,
-                      height: 96,
-                      child: CustomPaint(
-                        painter: _AllocationRingPainter(
-                          buckets: summary.buckets,
-                          primary: primary,
-                        ),
-                        child: Center(
-                          child: Text(
-                            summary.monthlyIncome > 0
-                                ? '${((summary.totalPersonalSpent / summary.monthlyIncome) * 100).clamp(0, 999).toStringAsFixed(0)}%'
-                                : '0%',
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 18),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('SPENDING PACE', style: TextStyle(color: AppTheme.textMuted, fontSize: 11, fontWeight: FontWeight.w700)),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${formatInr(summary.totalPersonalSpent)} spent',
-                            style: AppTheme.moneyBase.copyWith(fontSize: 18),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Last month (${summary.previousMonth}): ${formatInr(summary.previousMonthSpent)}',
-                            style: const TextStyle(color: AppTheme.textMuted, fontSize: 12),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ...summary.buckets.map((b) {
-              final ratio = b.allocatedAmount > 0
-                  ? (b.utilizedAmount / b.allocatedAmount).clamp(0.0, 1.0)
-                  : (b.utilizedAmount > 0 ? 1.0 : 0.0);
-              final over = b.remainingAmount < 0;
-              return RuFiCard(
-                margin: const EdgeInsets.only(bottom: 10),
-                child: Column(
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
+        child: RuFiPageContainer(
+          maxWidth: 1100,
+          child: isWide
+              ? Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '${b.bucket} (${b.percentage.toStringAsFixed(0)}%)',
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-                        ),
-                        Text(
-                          '${formatInr(b.utilizedAmount)} / ${formatInr(b.allocatedAmount)}',
-                          style: AppTheme.moneyBase.copyWith(fontSize: 13, color: AppTheme.textMuted),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: LinearProgressIndicator(
-                        value: ratio,
-                        minHeight: 8,
-                        color: over ? AppTheme.negative : primary,
-                        backgroundColor: Colors.white.withValues(alpha: 0.08),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      over
-                          ? 'Over by ${formatInr(-b.remainingAmount)}'
-                          : 'Remaining: ${formatInr(b.remainingAmount)}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: over ? AppTheme.negative : AppTheme.positive,
-                      ),
-                    ),
+                    Expanded(flex: 5, child: leftPane),
+                    const SizedBox(width: 20),
+                    Expanded(flex: 7, child: rightPane),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    leftPane,
+                    const SizedBox(height: 18),
+                    rightPane,
                   ],
                 ),
-              );
-            }),
-          ],
-          const SizedBox(height: 14),
-          const Text('Categories', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: state.categories
-                .map((c) => StatusPill(label: '${c.name} • ${c.bucket}', color: primary))
-                .toList(),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -479,32 +540,41 @@ class BudgetsScreen extends StatelessWidget {
 
 class _AllocationRingPainter extends CustomPainter {
   final List<BucketProgressModel> buckets;
-  final Color primary;
+  final List<Color> palette;
 
-  _AllocationRingPainter({required this.buckets, required this.primary});
+  _AllocationRingPainter({required this.buckets, required this.palette});
 
   @override
   void paint(Canvas canvas, Size size) {
     final total = buckets.fold<double>(0.0, (s, b) => s + b.percentage);
-    final rect = Rect.fromLTWH(6, 6, size.width - 12, size.height - 12);
-    final bgPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.08)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 10;
-    canvas.drawArc(rect, 0, math.pi * 2, false, bgPaint);
+    final rect = Rect.fromLTWH(8, 8, size.width - 16, size.height - 16);
+    canvas.drawArc(
+      rect,
+      0,
+      math.pi * 2,
+      false,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.08)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 14,
+    );
 
     if (total <= 0) return;
-    final palette = [primary, const Color(0xFF22D3EE), AppTheme.positive, AppTheme.warning];
     double start = -math.pi / 2;
     for (int i = 0; i < buckets.length; i++) {
       final sweep = (buckets[i].percentage / total) * math.pi * 2;
       if (sweep <= 0) continue;
-      final paint = Paint()
-        ..color = palette[i % palette.length]
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 10
-        ..strokeCap = StrokeCap.butt;
-      canvas.drawArc(rect, start, sweep - 0.04, false, paint);
+      canvas.drawArc(
+        rect,
+        start,
+        sweep - 0.05,
+        false,
+        Paint()
+          ..color = palette[i % palette.length]
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 14
+          ..strokeCap = StrokeCap.round,
+      );
       start += sweep;
     }
   }

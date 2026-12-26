@@ -1,11 +1,64 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../core/theme.dart';
+import '../providers/app_state.dart';
+
+class RuFiAmbientBackground extends StatelessWidget {
+  final Widget child;
+
+  const RuFiAmbientBackground({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppStateProvider>();
+    final theme = state.activeTheme;
+    final start = AppTheme.hexToColor(theme?.bannerGradientStart ?? '#31105E');
+    final end = AppTheme.hexToColor(theme?.bannerGradientEnd ?? '#0E7490');
+    final bg = Theme.of(context).scaffoldBackgroundColor;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: bg,
+        gradient: RadialGradient(
+          center: const Alignment(-0.7, -0.85),
+          radius: 1.45,
+          colors: [
+            start.withValues(alpha: 0.24),
+            end.withValues(alpha: 0.12),
+            bg,
+          ],
+          stops: const [0.0, 0.45, 1.0],
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+class RuFiPageContainer extends StatelessWidget {
+  final Widget child;
+  final double maxWidth;
+
+  const RuFiPageContainer({super.key, required this.child, this.maxWidth = 1180});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: child,
+      ),
+    );
+  }
+}
 
 class RuFiCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final EdgeInsetsGeometry? margin;
   final Color? accentBorder;
+  final bool glow;
+  final bool hudCorners;
   final VoidCallback? onTap;
 
   const RuFiCard({
@@ -14,34 +67,106 @@ class RuFiCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(18),
     this.margin,
     this.accentBorder,
+    this.glow = false,
+    this.hudCorners = false,
     this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
     final surface = Theme.of(context).colorScheme.surface;
-    final box = Container(
-      margin: margin,
-      decoration: BoxDecoration(
-        color: surface,
+    final border = accentBorder ?? primary.withValues(alpha: 0.24);
+
+    Widget content = Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: accentBorder ?? Colors.white.withValues(alpha: 0.08),
-          width: 1,
-        ),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
-          child: Padding(padding: padding, child: child),
-        ),
+        child: Padding(padding: padding, child: child),
       ),
     );
-    return box;
+
+    if (hudCorners) {
+      content = CustomPaint(
+        painter: _HudCornersPainter(color: primary.withValues(alpha: 0.65)),
+        child: content,
+      );
+    }
+
+    return Container(
+      margin: margin,
+      decoration: BoxDecoration(
+        color: surface.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: border, width: 1),
+        boxShadow: glow
+            ? [
+                BoxShadow(
+                  color: primary.withValues(alpha: 0.16),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
+                ),
+              ]
+            : null,
+      ),
+      child: content,
+    );
   }
+}
+
+class _HudCornersPainter extends CustomPainter {
+  final Color color;
+
+  _HudCornersPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+
+    const len = 14.0;
+    const pad = 6.0;
+
+    // Top-left
+    canvas.drawPath(
+      Path()
+        ..moveTo(pad, pad + len)
+        ..lineTo(pad, pad)
+        ..lineTo(pad + len, pad),
+      paint,
+    );
+    // Top-right
+    canvas.drawPath(
+      Path()
+        ..moveTo(size.width - pad - len, pad)
+        ..lineTo(size.width - pad, pad)
+        ..lineTo(size.width - pad, pad + len),
+      paint,
+    );
+    // Bottom-left
+    canvas.drawPath(
+      Path()
+        ..moveTo(pad, size.height - pad - len)
+        ..lineTo(pad, size.height - pad)
+        ..lineTo(pad + len, size.height - pad),
+      paint,
+    );
+    // Bottom-right
+    canvas.drawPath(
+      Path()
+        ..moveTo(size.width - pad - len, size.height - pad)
+        ..lineTo(size.width - pad, size.height - pad)
+        ..lineTo(size.width - pad, size.height - pad - len),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _HudCornersPainter oldDelegate) => oldDelegate.color != color;
 }
 
 class StatusPill extends StatelessWidget {
@@ -57,7 +182,7 @@ class StatusPill extends StatelessWidget {
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+        border: Border.all(color: color.withValues(alpha: 0.38)),
       ),
       child: Text(
         label,
@@ -100,7 +225,7 @@ class EmptyStateView extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: primary.withValues(alpha: 0.14),
+                color: primary.withValues(alpha: 0.16),
                 shape: BoxShape.circle,
               ),
               child: Icon(icon, size: 34, color: primary),

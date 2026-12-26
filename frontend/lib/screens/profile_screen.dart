@@ -247,6 +247,7 @@ class ProfileScreen extends StatelessWidget {
     }
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: const Text('Profile & Accounts'),
         actions: [
@@ -257,8 +258,10 @@ class ProfileScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+      body: RuFiPageContainer(
+        maxWidth: 1100,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
         children: [
           // Discord-style 16:9 Banner + Overlapping Avatar Card
           RuFiCard(
@@ -371,13 +374,7 @@ class ProfileScreen extends StatelessWidget {
                 final s = AppTheme.hexToColor(t.bannerGradientStart);
                 final e = AppTheme.hexToColor(t.bannerGradientEnd);
                 return GestureDetector(
-                  onTap: () async {
-                    await state.api.patch('/profile', {
-                      'theme_id': t.id,
-                      'accent_color': t.primaryColor,
-                    });
-                    await state.refreshAll();
-                  },
+                  onTap: () => state.switchTheme(t),
                   child: Container(
                     width: 158,
                     margin: const EdgeInsets.only(right: 10),
@@ -480,6 +477,7 @@ class ProfileScreen extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

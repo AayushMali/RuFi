@@ -431,6 +431,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     }
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: const Text('Transactions'),
         actions: [
@@ -449,7 +450,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           ),
         ],
       ),
-      body: Column(
+      body: RuFiPageContainer(
+        maxWidth: 1100,
+        child: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -624,6 +627,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   ),
           ),
         ],
+      ),
       ),
     );
   }

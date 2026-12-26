@@ -204,4 +204,27 @@ class AppStateProvider extends ChangeNotifier {
     await api.post('/demo/seed');
     await refreshAll();
   }
+
+  Future<void> switchTheme(AnimeThemeModel theme) async {
+    if (user != null) {
+      user = UserProfile(
+        id: user!.id,
+        email: user!.email,
+        username: user!.username,
+        displayName: user!.displayName,
+        avatarUrl: user!.avatarUrl,
+        bannerUrl: user!.bannerUrl,
+        themeId: theme.id,
+        accentColor: theme.primaryColor,
+        bio: user!.bio,
+      );
+      notifyListeners();
+    }
+    final res = await api.patch('/profile', {
+      'theme_id': theme.id,
+      'accent_color': theme.primaryColor,
+    });
+    user = UserProfile.fromJson(res);
+    notifyListeners();
+  }
 }

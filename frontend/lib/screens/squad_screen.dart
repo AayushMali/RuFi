@@ -512,6 +512,7 @@ class _SquadScreenState extends State<SquadScreen> {
         0.0;
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: const Text('Squad Ledger'),
         actions: [
@@ -530,8 +531,10 @@ class _SquadScreenState extends State<SquadScreen> {
               actionLabel: 'Create Squad',
               onAction: _createGroupSheet,
             )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+          : RuFiPageContainer(
+              maxWidth: 1100,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
               children: [
                 SizedBox(
                   height: 44,
@@ -555,20 +558,10 @@ class _SquadScreenState extends State<SquadScreen> {
                   const Center(child: Padding(padding: EdgeInsets.all(28), child: CircularProgressIndicator()))
                 else ...[
                   // Discord-style Guild Header & Net Standing
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(22),
-                      gradient: LinearGradient(
-                        colors: [
-                          Theme.of(context).colorScheme.primary.withValues(alpha: 0.35),
-                          Theme.of(context).colorScheme.surface,
-                        ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-                    ),
+                  RuFiCard(
+                    hudCorners: true,
+                    glow: true,
+                    padding: const EdgeInsets.all(20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -803,6 +796,7 @@ class _SquadScreenState extends State<SquadScreen> {
                 ],
               ],
             ),
+          ),
     );
   }
 }
