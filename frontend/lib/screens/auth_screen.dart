@@ -25,7 +25,8 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   void initState() {
     super.initState();
-    if (kDebugMode) {
+    const devLogin = kDebugMode || bool.fromEnvironment('DEV_LOGIN', defaultValue: false);
+    if (devLogin) {
       // TODO(pre-release): remove hardcoded debug credentials before shipping
       _emailCtrl.text = 'aayushmali737@gmail.com';
       _passwordCtrl.text = 'Aayushmali@1234';

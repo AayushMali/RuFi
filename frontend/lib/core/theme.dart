@@ -188,9 +188,15 @@ class AppTheme {
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return Colors.white;
+            }
+            return textMuted;
+          }),
           backgroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.selected)) {
-              return spec.primary.withValues(alpha: 0.3);
+              return spec.primary.withValues(alpha: 0.34);
             }
             return spec.cardSurface;
           }),

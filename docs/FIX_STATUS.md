@@ -49,6 +49,13 @@ Source Report: [Tester/TESTER_REPORT.md](file:///Users/aayushmali/Developer/Proj
 | Compact Profile Card (Kill Floating Void) | Confirmed | Implemented — Pending TESTER Verification | Tightened banner to `108px`, placed `AnimeAvatar` inline with name/bio/actions, styled banner camera button as dark translucent glass (`black @ 48%`), and fixed empty `maskedAccount` trailing bullet dot. |
 | Monochrome Pill Hierarchy & Calm Command Bar | Confirmed | Implemented — Pending TESTER Verification | Added `neutral: true` monochrome styling to `StatusPill` (`2026-12`, `PRIMARY`, theme badges, `TXNS`, `ACTIVE`), reserved bright accent for primary CTAs, and tightened Top Glass Command Bar to `58px` height + `1px` border. |
 
+## Batch-7 Web Debug Login & SegmentedButton Contrast (Implemented — Pending TESTER Verification)
+
+| Item | Classification | Status | Implementation & Test Evidence |
+|---|---|---|---|
+| Web release `DEV_LOGIN` prefill | Confirmed | Implemented — Pending TESTER Verification | Updated `auth_screen.dart` to check `kDebugMode \|\| bool.fromEnvironment('DEV_LOGIN')` and rebuilt `build/web` with `--dart-define=DEV_LOGIN=true`. |
+| `SegmentedButton` selected text contrast | Confirmed | Implemented — Pending TESTER Verification | Set explicit `foregroundColor` (`Colors.white` when selected, `textMuted` otherwise) in `AppTheme.buildDarkTheme` (`theme.dart`). |
+
 ## Latest Verification Run
 - `cargo test` (unit): **7 passed; 0 failed**
 - `cargo test` (`regression_suite.rs`): **1 passed; 0 failed** (1.62s)
