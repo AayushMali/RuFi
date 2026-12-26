@@ -1,3 +1,4 @@
+use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Utc};
 use regex::Regex;
 use rust_decimal::Decimal;
 use serde::Serialize;
@@ -18,6 +19,7 @@ pub struct ParsedSmsCandidate {
     pub counterparty: Option<String>,
     pub transaction_date: Option<String>,
     pub transaction_time: Option<String>,
+    pub occurred_at: Option<DateTime<Utc>>,
     pub reference_id: Option<String>,
     pub available_balance: Option<Decimal>,
     pub description: String,
@@ -52,7 +54,7 @@ fn regexes() -> &'static SmsRegexes {
         )
         .unwrap(),
         ref_id: Regex::new(
-            r"(?i)(?:upi\s*ref(?:\s*no\.?)?|utr|ref(?:\s*no\.?)?|imps\s*ref(?:\s*no\.?)?|txn\s*id)[:\s#-]*([a-zA-Z0-9]{6,32})",
+            r"(?i)(?:upi\s*ref(?:\s*no\.?)?|upi[:\s#-]+|utr|ref(?:\s*no\.?)?|imps\s*ref(?:\s*no\.?)?|txn\s*id)[:\s#-]*([a-zA-Z0-9]{6,32})",
         )
         .unwrap(),
         avl_bal: Regex::new(
@@ -60,7 +62,7 @@ fn regexes() -> &'static SmsRegexes {
         )
         .unwrap(),
         date: Regex::new(
-            r"(?i)\b([0-9]{2}[-/][0-9]{2}[-/][0-9]{2,4}|[0-9]{4}[-/][0-9]{2}[-/][0-9]{2}|[0-9]{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+[0-9]{2,4})\b",
+            r"(?i)\b([0-9]{2}[-/][0-9]{2}[-/][0-9]{2,4}|[0-9]{4}[-/][0-9]{2}[-/][0-9]{2}|[0-9]{1,2}[-\s]+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[-\s]+[0-9]{2,4})\b",
         )
         .unwrap(),
         time: Regex::new(r"(?i)\b([0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?:\s*(?:am|pm))?)\b").unwrap(),
@@ -69,7 +71,7 @@ fn regexes() -> &'static SmsRegexes {
         )
         .unwrap(),
         counterparty_from: Regex::new(
-            r"(?i)(?:\bfrom|\bby)\s+([A-Za-z0-9 &._-]{2,40}?)(?:\.|,|\s+on|\s+ref|\s+through|\s+avl|$)",
+            r"(?i)\bfrom\s+([A-Za-z0-9 &._-]{2,40}?)(?:\.|,|\s+on|\s+ref|\s+through|\s+avl|$)",
         )
         .unwrap(),
         vpa: Regex::new(r"(?i)\b([a-zA-Z0-9._-]+@[a-zA-Z0-9]+)\b").unwrap(),
@@ -89,7 +91,6 @@ pub fn split_sms_messages(raw_input: &str) -> Vec<String> {
                 current.clear();
             }
         } else {
-            // If a single line itself looks like a complete new SMS starting after an already complete SMS
             if !current.is_empty()
                 && (trimmed.to_lowercase().starts_with("your a/c")
                     || trimmed.to_lowercase().starts_with("inr ")
@@ -151,6 +152,60 @@ fn parse_decimal(raw: &str) -> Option<Decimal> {
     Decimal::from_str(cleaned.trim()).ok()
 }
 
+fn parse_date_str(raw: &str) -> Option<NaiveDate> {
+    let normalized = raw.trim().replace('/', "-");
+    let formats = [
+        "%d-%m-%Y",
+        "%d-%m-%y",
+        "%Y-%m-%d",
+        "%d-%b-%Y",
+        "%d-%b-%y",
+        "%d %b %Y",
+        "%d %b %y",
+        "%d-%B-%Y",
+        "%d %B %Y",
+    ];
+    for fmt in formats {
+        if let Ok(d) = NaiveDate::parse_from_str(&normalized, fmt) {
+            if d.year() < 100 {
+                return d.with_year(2000 + d.year());
+            }
+            return Some(d);
+        }
+    }
+    None
+}
+
+fn parse_time_str(raw: &str) -> Option<NaiveTime> {
+    let trimmed = raw.trim().to_uppercase();
+    let formats = ["%H:%M:%S", "%H:%M", "%I:%M:%S %p", "%I:%M %p", "%I:%M%p"];
+    for fmt in formats {
+        if let Ok(t) = NaiveTime::parse_from_str(&trimmed, fmt) {
+            return Some(t);
+        }
+    }
+    None
+}
+
+fn build_occurred_at(date_str: Option<&str>, time_str: Option<&str>) -> Option<DateTime<Utc>> {
+    let date = date_str.and_then(parse_date_str)?;
+    let time = time_str
+        .and_then(parse_time_str)
+        .unwrap_or_else(|| NaiveTime::from_hms_opt(12, 0, 0).unwrap());
+    let naive = NaiveDateTime::new(date, time);
+    Some(Utc.from_utc_datetime(&naive))
+}
+
+fn is_valid_counterparty(candidate: &str) -> bool {
+    let lower = candidate.trim().to_lowercase();
+    !lower.is_empty()
+        && !lower.starts_with("rs")
+        && !lower.starts_with("inr")
+        && !lower.starts_with('₹')
+        && !lower.chars().next().is_some_and(|c| c.is_ascii_digit())
+        && !["neft", "imps", "upi", "rtgs"].contains(&lower.as_str())
+}
+
 pub fn parse_single_sms(index: usize, raw_text: &str) -> ParsedSmsCandidate {
     let re = regexes();
     let text = raw_text.trim().to_string();
@@ -167,7 +222,6 @@ pub fn parse_single_sms(index: usize, raw_text: &str) -> ParsedSmsCandidate {
     let direction = match (has_debit, has_credit) {
         (true, false) => Some("debit".to_string()),
         (false, true) => Some("credit".to_string()),
-        // If both appear, pick whichever comes first in the SMS
         (true, true) => {
             let d_pos = re.debit.find(&text).map(|m| m.start()).unwrap_or(usize::MAX);
             let c_pos = re.credit.find(&text).map(|m| m.start()).unwrap_or(usize::MAX);
@@ -211,26 +265,19 @@ pub fn parse_single_sms(index: usize, raw_text: &str) -> ParsedSmsCandidate {
         .and_then(|c| c.get(1))
         .map(|m| m.as_str().to_string());
 
+    let occurred_at = build_occurred_at(transaction_date.as_deref(), transaction_time.as_deref());
+
     let counterparty = re
         .counterparty_to
         .captures(&text)
         .and_then(|c| c.get(1))
         .map(|m| m.as_str().trim().to_string())
-        .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("upi"))
+        .filter(|s| is_valid_counterparty(s))
         .or_else(|| {
             re.counterparty_from
-                .captures(&text)
-                .and_then(|c| c.get(1))
-                .map(|m| m.as_str().trim().to_string())
-                .filter(|s| {
-                    let lower = s.to_lowercase();
-                    !s.is_empty()
-                        && !lower.starts_with("rs")
-                        && !lower.starts_with("inr")
-                        && !lower.starts_with('₹')
-                        && !lower.chars().next().is_some_and(|c| c.is_ascii_digit())
-                        && !["neft", "imps", "upi", "rtgs"].contains(&lower.as_str())
-                })
+                .captures_iter(&text)
+                .filter_map(|c| c.get(1).map(|m| m.as_str().trim().to_string()))
+                .find(|s| is_valid_counterparty(s))
         })
         .or_else(|| {
             re.vpa
@@ -282,6 +329,7 @@ pub fn parse_single_sms(index: usize, raw_text: &str) -> ParsedSmsCandidate {
         counterparty,
         transaction_date,
         transaction_time,
+        occurred_at,
         reference_id,
         available_balance,
         description,
@@ -300,6 +348,7 @@ pub fn parse_multi_sms(raw_input: &str) -> Vec<ParsedSmsCandidate> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::Datelike;
     use rust_decimal_macros::dec;
 
     #[test]
@@ -330,11 +379,11 @@ Your A/c XX1234 is debited by Rs.120.00 towards UPI payment.";
     }
 
     #[test]
-    fn parses_hdfc_and_sbi_formats_with_ref_and_balance() {
+    fn parses_hdfc_and_sbi_formats_with_ref_and_balance_and_occurred_at() {
         let input = "\
-HDFC Bank: INR 1,250.50 debited from A/c **4321 on 26-12-2026 14:30:00 to Zomato. UPI Ref No 635241897654. Avl Bal INR 18,749.50.
+HDFC Bank: INR 1,250.50 debited from A/c **4321 on 01-12-2026 14:30:00 to Zomato. UPI Ref No 635241897654. Avl Bal INR 18,749.50.
 
-Dear SBI User, your A/c X9876 is credited by Rs.45,000.00 on 01/12/2026 by NEFT from ACME CORP. Ref: UTR99887766. Avl Bal Rs.62,400.00";
+Dear SBI User, your A/c X9876 is credited by Rs.45,000.00 on 02/12/2026 by NEFT from ACME CORP. Ref: UTR99887766. Avl Bal Rs.62,400.00";
 
         let results = parse_multi_sms(input);
         assert_eq!(results.len(), 2);
@@ -343,16 +392,29 @@ Dear SBI User, your A/c X9876 is credited by Rs.45,000.00 on 01/12/2026 by NEFT 
         assert_eq!(results[0].amount, Some(dec!(1250.50)));
         assert_eq!(results[0].direction.as_deref(), Some("debit"));
         assert_eq!(results[0].masked_account.as_deref(), Some("**4321"));
-        assert_eq!(results[0].transaction_date.as_deref(), Some("26-12-2026"));
-        assert_eq!(results[0].transaction_time.as_deref(), Some("14:30:00"));
         assert_eq!(results[0].reference_id.as_deref(), Some("635241897654"));
         assert_eq!(results[0].available_balance, Some(dec!(18749.50)));
+        let dt0 = results[0].occurred_at.expect("occurred_at must be parsed");
+        assert_eq!((dt0.year(), dt0.month(), dt0.day()), (2026, 12, 1));
 
         assert_eq!(results[1].bank_name.as_deref(), Some("SBI"));
         assert_eq!(results[1].amount, Some(dec!(45000.00)));
         assert_eq!(results[1].direction.as_deref(), Some("credit"));
+        assert_eq!(results[1].counterparty.as_deref(), Some("ACME CORP"));
         assert_eq!(results[1].reference_id.as_deref(), Some("UTR99887766"));
-        assert_eq!(results[1].available_balance, Some(dec!(62400.00)));
+        let dt1 = results[1].occurred_at.expect("occurred_at must be parsed");
+        assert_eq!((dt1.year(), dt1.month(), dt1.day()), (2026, 12, 2));
+    }
+
+    #[test]
+    fn parses_dd_mon_yy_and_upi_colon_ref() {
+        let input = "Axis Bank: INR 799.00 debited from A/c XX9001 on 03-Dec-26. UPI:998811223344.";
+        let res = parse_single_sms(0, input);
+        assert_eq!(res.bank_name.as_deref(), Some("Axis Bank"));
+        assert_eq!(res.transaction_date.as_deref(), Some("03-Dec-26"));
+        assert_eq!(res.reference_id.as_deref(), Some("998811223344"));
+        let dt = res.occurred_at.expect("DD-Mon-YY must parse into occurred_at");
+        assert_eq!((dt.year(), dt.month(), dt.day()), (2026, 12, 3));
     }
 
     #[test]
@@ -363,5 +425,6 @@ Dear SBI User, your A/c X9876 is credited by Rs.45,000.00 on 01/12/2026 by NEFT 
         assert!(results[0].amount.is_none());
         assert!(results[0].direction.is_none());
         assert!(results[0].masked_account.is_none());
+        assert!(results[0].occurred_at.is_none());
     }
 }

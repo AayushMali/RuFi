@@ -14,10 +14,12 @@ class AppTheme {
   static Color hexToColor(String hex, {Color fallback = const Color(0xFF7C3AED)}) {
     final cleaned = hex.replaceAll('#', '').trim();
     if (cleaned.length == 6) {
-      return Color(int.parse('FF$cleaned', radix: 16));
+      final parsed = int.tryParse('FF$cleaned', radix: 16);
+      return parsed != null ? Color(parsed) : fallback;
     }
     if (cleaned.length == 8) {
-      return Color(int.parse(cleaned, radix: 16));
+      final parsed = int.tryParse(cleaned, radix: 16);
+      return parsed != null ? Color(parsed) : fallback;
     }
     return fallback;
   }

@@ -55,6 +55,19 @@ pub async fn update_profile(
     State(state): State<AppState>,
     Json(req): Json<UpdateProfileRequest>,
 ) -> Result<Json<UserProfile>, AppError> {
+    let trimmed_display_name = match req.display_name {
+        Some(ref name) => {
+            let trimmed = name.trim().to_string();
+            if trimmed.is_empty() {
+                return Err(AppError::BadRequest(
+                    "Display name cannot be empty".to_string(),
+                ));
+            }
+            Some(trimmed)
+        }
+        None => None,
+    };
+
     if let Some(ref theme_id) = req.theme_id {
         let exists: bool =
             sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM anime_themes WHERE id = $1)")
@@ -82,7 +95,7 @@ pub async fn update_profile(
         "#,
     )
     .bind(auth.user_id)
-    .bind(req.display_name.map(|s| s.trim().to_string()))
+    .bind(trimmed_display_name)
     .bind(req.bio)
     .bind(req.theme_id)
     .bind(req.accent_color)

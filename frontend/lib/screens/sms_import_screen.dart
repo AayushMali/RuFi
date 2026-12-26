@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../core/theme.dart';
@@ -85,6 +86,7 @@ class _SmsImportScreenState extends State<SmsImportScreen> {
                   'counterparty': c.counterparty,
                   'description': c.description,
                   'reference_id': c.referenceId,
+                  'occurred_at': c.occurredAt?.toUtc().toIso8601String(),
                   'raw_sms_hash': c.rawSmsHash,
                   'raw_text': c.rawText,
                   'available_balance_after': c.availableBalance?.toStringAsFixed(2),
@@ -337,10 +339,44 @@ class _CandidateCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            TextFormField(
-              initialValue: candidate.description,
-              decoration: const InputDecoration(labelText: 'Description'),
-              onChanged: (v) => candidate.description = v,
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    initialValue: candidate.description,
+                    decoration: const InputDecoration(labelText: 'Description'),
+                    onChanged: (v) => candidate.description = v,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final initial = candidate.occurredAt?.toLocal() ?? DateTime.now();
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: initial,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime(2030),
+                    );
+                    if (picked != null) {
+                      candidate.occurredAt = DateTime(
+                        picked.year,
+                        picked.month,
+                        picked.day,
+                        initial.hour,
+                        initial.minute,
+                      ).toUtc();
+                      onChanged();
+                    }
+                  },
+                  icon: const Icon(Icons.calendar_today_rounded, size: 16),
+                  label: Text(
+                    candidate.occurredAt != null
+                        ? DateFormat('dd MMM yy').format(candidate.occurredAt!.toLocal())
+                        : (candidate.transactionDate ?? 'Today'),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

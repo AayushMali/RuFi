@@ -290,7 +290,7 @@ pub async fn budget_summary(
     .fetch_optional(&state.pool)
     .await?;
 
-    let total_personal_spent: Decimal = sqlx::query_scalar(
+    let personal_tx_spent: Decimal = sqlx::query_scalar(
         r#"
         SELECT COALESCE(SUM(amount), 0.00)
         FROM transactions
@@ -305,7 +305,24 @@ pub async fn budget_summary(
     .fetch_one(&state.pool)
     .await?;
 
-    let total_shared_receivable: Decimal = sqlx::query_scalar(
+    let shared_own_share: Decimal = sqlx::query_scalar(
+        r#"
+        SELECT COALESCE(SUM(s.share_amount), 0.00)
+        FROM shared_expense_splits s
+        INNER JOIN shared_expenses e ON e.id = s.expense_id
+        WHERE s.user_id = $1
+          AND e.is_deleted = FALSE
+          AND to_char(e.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM') = $2
+        "#,
+    )
+    .bind(auth.user_id)
+    .bind(&month)
+    .fetch_one(&state.pool)
+    .await?;
+
+    let total_personal_spent = (personal_tx_spent + shared_own_share).round_dp(2);
+
+    let gross_shared_receivable: Decimal = sqlx::query_scalar(
         r#"
         SELECT COALESCE(SUM(amount), 0.00)
         FROM transactions
@@ -320,7 +337,28 @@ pub async fn budget_summary(
     .fetch_one(&state.pool)
     .await?;
 
-    let previous_month_spent: Decimal = sqlx::query_scalar(
+    let linked_own_share: Decimal = sqlx::query_scalar(
+        r#"
+        SELECT COALESCE(SUM(s.share_amount), 0.00)
+        FROM shared_expense_splits s
+        INNER JOIN shared_expenses e ON e.id = s.expense_id
+        WHERE s.user_id = $1
+          AND e.paid_by_user_id = $1
+          AND e.linked_transaction_id IS NOT NULL
+          AND e.is_deleted = FALSE
+          AND to_char(e.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM') = $2
+        "#,
+    )
+    .bind(auth.user_id)
+    .bind(&month)
+    .fetch_one(&state.pool)
+    .await?;
+
+    let total_shared_receivable = (gross_shared_receivable - linked_own_share)
+        .max(Decimal::ZERO)
+        .round_dp(2);
+
+    let prev_tx_spent: Decimal = sqlx::query_scalar(
         r#"
         SELECT COALESCE(SUM(amount), 0.00)
         FROM transactions
@@ -335,6 +373,23 @@ pub async fn budget_summary(
     .fetch_one(&state.pool)
     .await?;
 
+    let prev_shared_own: Decimal = sqlx::query_scalar(
+        r#"
+        SELECT COALESCE(SUM(s.share_amount), 0.00)
+        FROM shared_expense_splits s
+        INNER JOIN shared_expenses e ON e.id = s.expense_id
+        WHERE s.user_id = $1
+          AND e.is_deleted = FALSE
+          AND to_char(e.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM') = $2
+        "#,
+    )
+    .bind(auth.user_id)
+    .bind(&prev_month)
+    .fetch_one(&state.pool)
+    .await?;
+
+    let previous_month_spent = (prev_tx_spent + prev_shared_own).round_dp(2);
+
     #[derive(sqlx::FromRow)]
     struct BucketSpent {
         bucket: String,
@@ -343,14 +398,24 @@ pub async fn budget_summary(
 
     let bucket_spents = sqlx::query_as::<_, BucketSpent>(
         r#"
-        SELECT COALESCE(c.bucket, 'Wants') AS bucket, COALESCE(SUM(t.amount), 0.00) AS spent
-        FROM transactions t
-        LEFT JOIN categories c ON t.category_id = c.id
-        WHERE t.user_id = $1
-          AND t.direction = 'debit'
-          AND t.kind = 'personal'
-          AND to_char(t.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM') = $2
-        GROUP BY COALESCE(c.bucket, 'Wants')
+        SELECT bucket, COALESCE(SUM(spent), 0.00) AS spent
+        FROM (
+            SELECT COALESCE(c.bucket, 'Wants') AS bucket, t.amount AS spent
+            FROM transactions t
+            LEFT JOIN categories c ON t.category_id = c.id
+            WHERE t.user_id = $1
+              AND t.direction = 'debit'
+              AND t.kind = 'personal'
+              AND to_char(t.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM') = $2
+            UNION ALL
+            SELECT 'Wants' AS bucket, s.share_amount AS spent
+            FROM shared_expense_splits s
+            INNER JOIN shared_expenses e ON e.id = s.expense_id
+            WHERE s.user_id = $1
+              AND e.is_deleted = FALSE
+              AND to_char(e.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM') = $2
+        ) combined
+        GROUP BY bucket
         "#,
     )
     .bind(auth.user_id)
@@ -373,6 +438,28 @@ pub async fn budget_summary(
                 allocated_amount: allocated,
                 utilized_amount: utilized,
                 remaining_amount: (allocated - utilized).round_dp(2),
+            });
+        }
+
+        let unmapped_spent: Decimal = bucket_spents
+            .iter()
+            .filter(|b| {
+                !rule
+                    .allocations
+                    .0
+                    .iter()
+                    .any(|a| a.bucket.eq_ignore_ascii_case(&b.bucket))
+            })
+            .map(|b| b.spent)
+            .sum();
+
+        if unmapped_spent > Decimal::ZERO {
+            buckets.push(BucketProgress {
+                bucket: "Unmapped".to_string(),
+                percentage: Decimal::ZERO,
+                allocated_amount: Decimal::ZERO,
+                utilized_amount: unmapped_spent.round_dp(2),
+                remaining_amount: (-unmapped_spent).round_dp(2),
             });
         }
     }

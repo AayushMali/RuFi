@@ -97,6 +97,19 @@ pub async fn create_transaction(
         ));
     }
 
+    if let Some(cat_id) = req.category_id {
+        let cat_exists: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM categories WHERE id = $1 AND user_id = $2)",
+        )
+        .bind(cat_id)
+        .bind(auth.user_id)
+        .fetch_one(&mut *tx)
+        .await?;
+        if !cat_exists {
+            return Err(AppError::NotFound("Category not found".to_string()));
+        }
+    }
+
     let delta = if req.direction == "credit" {
         req.amount
     } else {
@@ -157,6 +170,18 @@ pub async fn update_transaction(
     if let Some(ref k) = req.kind {
         if !["personal", "shared_receivable", "settlement", "transfer"].contains(&k.as_str()) {
             return Err(AppError::BadRequest("Invalid transaction kind".to_string()));
+        }
+    }
+    if let Some(cat_id) = req.category_id {
+        let cat_exists: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM categories WHERE id = $1 AND user_id = $2)",
+        )
+        .bind(cat_id)
+        .bind(auth.user_id)
+        .fetch_one(&state.pool)
+        .await?;
+        if !cat_exists {
+            return Err(AppError::NotFound("Category not found".to_string()));
         }
     }
 
@@ -226,4 +251,119 @@ pub async fn delete_transaction(
 
     tx.commit().await?;
     Ok(Json(serde_json::json!({ "deleted": true, "id": id })))
+}
+
+#[derive(Deserialize)]
+pub struct TransferRequest {
+    pub from_account_id: Uuid,
+    pub to_account_id: Uuid,
+    pub amount: Decimal,
+    pub description: Option<String>,
+    pub occurred_at: Option<DateTime<Utc>>,
+}
+
+pub async fn transfer_between_accounts(
+    auth: AuthUser,
+    State(state): State<AppState>,
+    Json(req): Json<TransferRequest>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    if req.from_account_id == req.to_account_id {
+        return Err(AppError::BadRequest(
+            "Source and destination accounts must be different".to_string(),
+        ));
+    }
+    if req.amount <= Decimal::ZERO {
+        return Err(AppError::BadRequest(
+            "Transfer amount must be greater than zero".to_string(),
+        ));
+    }
+
+    let mut tx = state.pool.begin().await?;
+
+    let from_ok: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM bank_accounts WHERE id = $1 AND user_id = $2 AND status = 'active')",
+    )
+    .bind(req.from_account_id)
+    .bind(auth.user_id)
+    .fetch_one(&mut *tx)
+    .await?;
+    let to_ok: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM bank_accounts WHERE id = $1 AND user_id = $2 AND status = 'active')",
+    )
+    .bind(req.to_account_id)
+    .bind(auth.user_id)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    if !from_ok || !to_ok {
+        return Err(AppError::NotFound(
+            "Both active source and destination accounts are required".to_string(),
+        ));
+    }
+
+    sqlx::query(
+        "UPDATE bank_accounts SET current_balance = current_balance - $2, updated_at = NOW() WHERE id = $1",
+    )
+    .bind(req.from_account_id)
+    .bind(req.amount)
+    .execute(&mut *tx)
+    .await?;
+
+    sqlx::query(
+        "UPDATE bank_accounts SET current_balance = current_balance + $2, updated_at = NOW() WHERE id = $1",
+    )
+    .bind(req.to_account_id)
+    .bind(req.amount)
+    .execute(&mut *tx)
+    .await?;
+
+    let ts = req.occurred_at.unwrap_or_else(Utc::now);
+    let desc = req
+        .description
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "Self transfer".to_string());
+
+    let debit_tx = sqlx::query_as::<_, TransactionRecord>(
+        r#"
+        INSERT INTO transactions (
+            user_id, bank_account_id, amount, direction, kind, description, occurred_at, source
+        )
+        VALUES ($1, $2, $3, 'debit', 'transfer', $4, $5, 'manual')
+        RETURNING id, user_id, bank_account_id, category_id, amount, direction, kind,
+                  counterparty, description, reference_id, occurred_at, source,
+                  raw_sms_hash, available_balance_after, is_demo, created_at
+        "#,
+    )
+    .bind(auth.user_id)
+    .bind(req.from_account_id)
+    .bind(req.amount)
+    .bind(format!("Transfer out: {desc}"))
+    .bind(ts)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    let credit_tx = sqlx::query_as::<_, TransactionRecord>(
+        r#"
+        INSERT INTO transactions (
+            user_id, bank_account_id, amount, direction, kind, description, occurred_at, source
+        )
+        VALUES ($1, $2, $3, 'credit', 'transfer', $4, $5, 'manual')
+        RETURNING id, user_id, bank_account_id, category_id, amount, direction, kind,
+                  counterparty, description, reference_id, occurred_at, source,
+                  raw_sms_hash, available_balance_after, is_demo, created_at
+        "#,
+    )
+    .bind(auth.user_id)
+    .bind(req.to_account_id)
+    .bind(req.amount)
+    .bind(format!("Transfer in: {desc}"))
+    .bind(ts)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    tx.commit().await?;
+    Ok(Json(serde_json::json!({
+        "debit_transaction": debit_tx,
+        "credit_transaction": credit_tx
+    })))
 }

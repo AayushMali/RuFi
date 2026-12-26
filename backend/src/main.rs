@@ -1,27 +1,7 @@
-mod auth;
-mod config;
-mod error;
-mod models;
-mod routes;
-mod services;
-
-use axum::Router;
-use sqlx::{postgres::PgPoolOptions, PgPool};
+use rufi_backend::{build_app, config::AppConfig, AppState};
+use sqlx::postgres::PgPoolOptions;
 use std::net::SocketAddr;
-use tower_http::{
-    cors::{Any, CorsLayer},
-    services::ServeDir,
-    trace::TraceLayer,
-};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
-
-use crate::config::AppConfig;
-
-#[derive(Clone)]
-pub struct AppState {
-    pub pool: PgPool,
-    pub config: AppConfig,
-}
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -50,18 +30,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         config: config.clone(),
     };
 
-    let cors = CorsLayer::new()
-        .allow_origin(Any)
-        .allow_methods(Any)
-        .allow_headers(Any);
-
-    let app = Router::new()
-        .nest("/api/v1", routes::api_router())
-        .nest_service("/uploads", ServeDir::new(&config.upload_dir))
-        .layer(cors)
-        .layer(TraceLayer::new_for_http())
-        .with_state(state);
-
+    let app = build_app(state);
     let addr: SocketAddr = format!("{}:{}", config.host, config.port).parse()?;
     tracing::info!("RuFi backend listening on http://{}", addr);
 

@@ -479,28 +479,20 @@ pub async fn update_group_expense(
     });
 
     let new_total = req.total_amount.unwrap_or(existing.total_amount);
+    if new_total != existing.total_amount
+        && (existing.bank_account_id.is_some() || existing.linked_transaction_id.is_some())
+        && auth.user_id != existing.paid_by_user_id
+    {
+        return Err(AppError::Forbidden(
+            "Only the payer can change the amount of a bank-linked shared expense".to_string(),
+        ));
+    }
+
     let new_desc = req
         .description
         .map(|s| s.trim().to_string())
         .unwrap_or_else(|| existing.description.clone());
     let new_method = req.split_method.unwrap_or_else(|| existing.split_method.clone());
-
-    let updated = sqlx::query_as::<_, SharedExpense>(
-        r#"
-        UPDATE shared_expenses
-        SET description = $3, total_amount = $4, split_method = $5, updated_at = NOW()
-        WHERE id = $1 AND group_id = $2
-        RETURNING id, group_id, paid_by_user_id, bank_account_id, linked_transaction_id,
-                  total_amount, description, split_method, occurred_at, is_deleted, is_demo, created_at
-        "#,
-    )
-    .bind(expense_id)
-    .bind(group_id)
-    .bind(&new_desc)
-    .bind(new_total)
-    .bind(&new_method)
-    .fetch_one(&mut *tx)
-    .await?;
 
     let new_splits: Vec<(Uuid, Decimal)> = if req.participant_ids.is_some() || req.custom_splits.is_some() || req.total_amount.is_some() {
         match new_method.as_str() {
@@ -522,6 +514,52 @@ pub async fn update_group_expense(
     } else {
         old_splits.iter().map(|s| (s.user_id, s.share_amount)).collect()
     };
+
+    for (uid, _) in &new_splits {
+        ensure_group_member(&state.pool, group_id, *uid).await?;
+    }
+
+    if new_total != existing.total_amount {
+        if let Some(linked_tx_id) = existing.linked_transaction_id {
+            let delta = new_total - existing.total_amount;
+            let acct_id: Option<Uuid> = sqlx::query_scalar(
+                "UPDATE transactions SET amount = $3, updated_at = NOW() WHERE id = $1 AND user_id = $2 RETURNING bank_account_id",
+            )
+            .bind(linked_tx_id)
+            .bind(existing.paid_by_user_id)
+            .bind(new_total)
+            .fetch_optional(&mut *tx)
+            .await?;
+
+            if let Some(aid) = acct_id.or(existing.bank_account_id) {
+                sqlx::query(
+                    "UPDATE bank_accounts SET current_balance = current_balance - $3, updated_at = NOW() WHERE id = $1 AND user_id = $2",
+                )
+                .bind(aid)
+                .bind(existing.paid_by_user_id)
+                .bind(delta)
+                .execute(&mut *tx)
+                .await?;
+            }
+        }
+    }
+
+    let updated = sqlx::query_as::<_, SharedExpense>(
+        r#"
+        UPDATE shared_expenses
+        SET description = $3, total_amount = $4, split_method = $5, updated_at = NOW()
+        WHERE id = $1 AND group_id = $2
+        RETURNING id, group_id, paid_by_user_id, bank_account_id, linked_transaction_id,
+                  total_amount, description, split_method, occurred_at, is_deleted, is_demo, created_at
+        "#,
+    )
+    .bind(expense_id)
+    .bind(group_id)
+    .bind(&new_desc)
+    .bind(new_total)
+    .bind(&new_method)
+    .fetch_one(&mut *tx)
+    .await?;
 
     sqlx::query("DELETE FROM shared_expense_splits WHERE expense_id = $1")
         .bind(expense_id)
@@ -577,13 +615,12 @@ pub async fn delete_group_expense(
     ensure_group_member(&state.pool, group_id, auth.user_id).await?;
 
     let mut tx = state.pool.begin().await?;
-    let existing = sqlx::query_as::<_, SharedExpense>(
+    let current = sqlx::query_as::<_, SharedExpense>(
         r#"
-        UPDATE shared_expenses
-        SET is_deleted = TRUE, updated_at = NOW()
+        SELECT id, group_id, paid_by_user_id, bank_account_id, linked_transaction_id,
+               total_amount, description, split_method, occurred_at, is_deleted, is_demo, created_at
+        FROM shared_expenses
         WHERE id = $1 AND group_id = $2 AND is_deleted = FALSE
-        RETURNING id, group_id, paid_by_user_id, bank_account_id, linked_transaction_id,
-                  total_amount, description, split_method, occurred_at, is_deleted, is_demo, created_at
         "#,
     )
     .bind(expense_id)
@@ -591,6 +628,50 @@ pub async fn delete_group_expense(
     .fetch_optional(&mut *tx)
     .await?
     .ok_or_else(|| AppError::NotFound("Shared expense not found".to_string()))?;
+
+    if (current.bank_account_id.is_some() || current.linked_transaction_id.is_some())
+        && auth.user_id != current.paid_by_user_id
+    {
+        return Err(AppError::Forbidden(
+            "Only the payer can delete a bank-linked shared expense".to_string(),
+        ));
+    }
+
+    let existing = sqlx::query_as::<_, SharedExpense>(
+        r#"
+        UPDATE shared_expenses
+        SET is_deleted = TRUE, linked_transaction_id = NULL, updated_at = NOW()
+        WHERE id = $1 AND group_id = $2 AND is_deleted = FALSE
+        RETURNING id, group_id, paid_by_user_id, bank_account_id, linked_transaction_id,
+                  total_amount, description, split_method, occurred_at, is_deleted, is_demo, created_at
+        "#,
+    )
+    .bind(expense_id)
+    .bind(group_id)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    if let Some(linked_tx_id) = current.linked_transaction_id {
+        let deleted_tx = sqlx::query_as::<_, (Uuid, Decimal, String)>(
+            "DELETE FROM transactions WHERE id = $1 AND user_id = $2 RETURNING bank_account_id, amount, direction",
+        )
+        .bind(linked_tx_id)
+        .bind(current.paid_by_user_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+
+        if let Some((aid, amt, dir)) = deleted_tx {
+            let reverse_delta = if dir == "credit" { -amt } else { amt };
+            sqlx::query(
+                "UPDATE bank_accounts SET current_balance = current_balance + $3, updated_at = NOW() WHERE id = $1 AND user_id = $2",
+            )
+            .bind(aid)
+            .bind(current.paid_by_user_id)
+            .bind(reverse_delta)
+            .execute(&mut *tx)
+            .await?;
+        }
+    }
 
     let before_json = serde_json::json!({
         "description": existing.description,
@@ -737,6 +818,12 @@ pub async fn create_settlement(
     ensure_group_member(&state.pool, group_id, auth.user_id).await?;
     ensure_group_member(&state.pool, group_id, req.from_user_id).await?;
     ensure_group_member(&state.pool, group_id, req.to_user_id).await?;
+
+    if auth.user_id != req.from_user_id && auth.user_id != req.to_user_id {
+        return Err(AppError::Forbidden(
+            "You can only record settlements involving yourself".to_string(),
+        ));
+    }
 
     if req.from_user_id == req.to_user_id {
         return Err(AppError::BadRequest(

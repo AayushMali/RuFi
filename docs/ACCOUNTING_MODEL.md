@@ -37,8 +37,13 @@ A `budget_rules` record contains `allocations` (JSONB array of `{ category_bucke
 - **Invariant**: Sum of `percentage` across all buckets in a rule MUST equal `100.00`.
 - For a given month (`YYYY-MM`):
   - `allocated_amount = monthly_income * (percentage / 100)`
-  - `utilized_amount` = sum of `personal` debit transactions in categories mapped to that bucket (+ your own share of `shared_expenses` if linked).
+  - `utilized_amount` = sum of `personal` debit transactions in categories mapped to that bucket **plus** the user's own `shared_expense_splits` (`share_amount`) for non-deleted `shared_expenses` in that month (defaulting uncategorized shared splits to `'Wants'`).
   - `remaining_amount = allocated_amount - utilized_amount`
+  - Any spending in buckets not present in the active rule is reported under an `"Unmapped"` bucket so `SUM(buckets.utilized_amount) == total_personal_spent`.
+
+## 4.1 Bank-Linked Shared Expenses & Atomic Transfers
+- **Bank-linked `shared_expenses`**: When a `shared_expense` is linked to a `bank_account_id` and `transactions` row (`kind = 'shared_receivable'`), only the payer (`paid_by_user_id`) may edit `total_amount` or delete the expense. Edits atomically update the linked transaction amount and adjust `bank_accounts.current_balance` by the delta; deletes atomically reverse the linked debit on `bank_accounts.current_balance` and remove the linked transaction.
+- **Atomic Self-Transfers**: `POST /api/v1/transactions/transfer` atomically debits `from_account_id` and credits `to_account_id` within a single database transaction (`kind = 'transfer'`), ensuring neither account balance can drift.
 
 ## 5. Squad Balances & Settlements
 

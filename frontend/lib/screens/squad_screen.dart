@@ -289,6 +289,106 @@ class _SquadScreenState extends State<SquadScreen> {
     );
   }
 
+  Future<void> _expenseActionsDialog(SharedExpenseModel exp) async {
+    if (_selectedGroupId == null) return;
+    final state = context.read<AppStateProvider>();
+    final descCtrl = TextEditingController(text: exp.description);
+    final amtCtrl = TextEditingController(text: exp.totalAmount.toStringAsFixed(2));
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit Shared Expense'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: descCtrl,
+              decoration: const InputDecoration(labelText: 'Description'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: amtCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Total Amount (₹)'),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await _showAuditHistory(exp.id);
+              },
+              icon: const Icon(Icons.history_rounded),
+              label: const Text('View Audit History'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await state.api.delete('/groups/$_selectedGroupId/expenses/${exp.id}');
+              if (ctx.mounted) Navigator.pop(ctx);
+              await _loadGroup(_selectedGroupId!);
+            },
+            style: TextButton.styleFrom(foregroundColor: AppTheme.negative),
+            child: const Text('Delete'),
+          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () async {
+              final amt = double.tryParse(amtCtrl.text);
+              if (amt == null || amt <= 0 || descCtrl.text.trim().isEmpty) return;
+              await state.api.patch('/groups/$_selectedGroupId/expenses/${exp.id}', {
+                'description': descCtrl.text.trim(),
+                'total_amount': amt.toStringAsFixed(2),
+              });
+              if (ctx.mounted) Navigator.pop(ctx);
+              await _loadGroup(_selectedGroupId!);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showAuditHistory(String expenseId) async {
+    if (_selectedGroupId == null) return;
+    final state = context.read<AppStateProvider>();
+    final logs = await state.api.get('/groups/$_selectedGroupId/expenses/$expenseId/audit')
+        as List<dynamic>;
+
+    if (!mounted) return;
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Expense Audit Trail'),
+        content: SizedBox(
+          width: 380,
+          height: 260,
+          child: logs.isEmpty
+              ? const Center(child: Text('No audit entries recorded.'))
+              : ListView.builder(
+                  itemCount: logs.length,
+                  itemBuilder: (_, idx) {
+                    final log = logs[idx] as Map<String, dynamic>;
+                    final actor = _findMember(log['actor_user_id'] ?? '');
+                    return ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.history_edu_rounded, size: 20),
+                      title: Text('${(log['action'] ?? '').toString().toUpperCase()} by ${actor?.displayName ?? 'Member'}'),
+                      subtitle: Text(log['created_at']?.toString() ?? ''),
+                    );
+                  },
+                ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+        ],
+      ),
+    );
+  }
+
   Future<void> _recordSettlementDialog({String? fromId, String? toId, double? suggested}) async {
     if (_selectedGroupId == null || _members.length < 2) return;
     final state = context.read<AppStateProvider>();
@@ -403,7 +503,6 @@ class _SquadScreenState extends State<SquadScreen> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
               children: [
-                // Group selector pills
                 SizedBox(
                   height: 44,
                   child: ListView(
@@ -425,7 +524,6 @@ class _SquadScreenState extends State<SquadScreen> {
                 if (_loadingGroup)
                   const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
                 else ...[
-                  // Action buttons
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -448,22 +546,25 @@ class _SquadScreenState extends State<SquadScreen> {
                     ],
                   ),
                   const SizedBox(height: 16),
-
-                  // Squad Members (Discord-style horizontal roster)
                   const Text(
                     'Squad Members',
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 8),
                   SizedBox(
-                    height: 92,
+                    height: 108,
                     child: ListView.builder(
                       scrollDirection: Axis.horizontal,
                       itemCount: _members.length,
                       itemBuilder: (_, idx) {
                         final m = _members[idx];
+                        final bal = _balances?.memberBalances
+                            .where((b) => b.userId == m.id)
+                            .firstOrNull
+                            ?.netBalance ??
+                            0.0;
                         return Container(
-                          width: 84,
+                          width: 90,
                           margin: const EdgeInsets.only(right: 10),
                           child: Column(
                             children: [
@@ -474,12 +575,24 @@ class _SquadScreenState extends State<SquadScreen> {
                                 radius: 24,
                                 serverOrigin: state.api.serverOrigin,
                               ),
-                              const SizedBox(height: 6),
+                              const SizedBox(height: 5),
                               Text(
                                 m.displayName,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                              ),
+                              Text(
+                                bal >= 0 ? '+${formatInr(bal)}' : formatInr(bal),
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: bal > 0
+                                      ? AppTheme.positive
+                                      : bal < 0
+                                          ? AppTheme.negative
+                                          : AppTheme.textMuted,
+                                ),
                               ),
                             ],
                           ),
@@ -487,8 +600,6 @@ class _SquadScreenState extends State<SquadScreen> {
                       },
                     ),
                   ),
-
-                  // Balances & Simplified Transfers
                   if (_balances != null) ...[
                     const SizedBox(height: 12),
                     Card(
@@ -535,10 +646,9 @@ class _SquadScreenState extends State<SquadScreen> {
                       ),
                     ),
                   ],
-
                   const SizedBox(height: 14),
                   const Text(
-                    'Shared Expenses',
+                    'Shared Expenses (tap to edit or view audit)',
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 8),
@@ -547,6 +657,7 @@ class _SquadScreenState extends State<SquadScreen> {
                     return Card(
                       margin: const EdgeInsets.only(bottom: 10),
                       child: ListTile(
+                        onTap: () => _expenseActionsDialog(exp),
                         title: Text(exp.description, style: const TextStyle(fontWeight: FontWeight.w600)),
                         subtitle: Text(
                           'Paid by ${payer?.displayName ?? 'Member'} • ${exp.splitMethod} • ${DateFormat('dd MMM').format(exp.occurredAt.toLocal())}',
@@ -559,7 +670,6 @@ class _SquadScreenState extends State<SquadScreen> {
                       ),
                     );
                   }),
-
                   if (_settlements.isNotEmpty) ...[
                     const SizedBox(height: 14),
                     const Text(

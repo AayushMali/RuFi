@@ -23,6 +23,7 @@ All endpoints (except `/health`, `/auth/register`, `/auth/login`, `/themes`) req
 ## Transactions & SMS Import
 - `GET /api/v1/transactions` — List user's transactions (filter by `account_id`, `direction`, `kind`, `category_id`, `month`)
 - `POST /api/v1/transactions` — Create manual transaction
+- `POST /api/v1/transactions/transfer` — Atomic two-account self-transfer (`from_account_id` → `to_account_id`)
 - `PATCH /api/v1/transactions/:id` — Update category, kind, description, or notes
 - `DELETE /api/v1/transactions/:id` — Delete transaction and reverse account balance impact
 - `POST /api/v1/sms/parse` — Parse pasted multi-SMS text into candidate transactions with duplicate & account-match hints

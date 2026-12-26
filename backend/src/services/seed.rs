@@ -135,10 +135,11 @@ pub async fn seed_demo_squad(pool: &PgPool, current_user_id: Uuid) -> Result<Uui
         friend_ids.push(uid);
     }
 
-    // Create a demo group if user doesn't already have one named "Konoha Night Squad (Demo)"
+    // Create an isolated demo group per user
     let existing_group: Option<Uuid> = sqlx::query_scalar(
-        "SELECT id FROM groups WHERE name = 'Tokyo Ramen Squad (Demo)' AND is_demo = TRUE LIMIT 1",
+        "SELECT id FROM groups WHERE name = 'Tokyo Ramen Squad (Demo)' AND is_demo = TRUE AND created_by = $1 LIMIT 1",
     )
+    .bind(current_user_id)
     .fetch_optional(pool)
     .await?;
 

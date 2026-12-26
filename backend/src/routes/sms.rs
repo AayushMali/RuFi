@@ -8,7 +8,7 @@ use crate::{
     auth::AuthUser,
     error::AppError,
     models::{BankAccount, TransactionRecord},
-    services::sms_parser::{parse_multi_sms, ParsedSmsCandidate},
+    services::sms_parser::{parse_multi_sms, parse_single_sms, ParsedSmsCandidate},
     AppState,
 };
 
@@ -232,6 +232,11 @@ pub async fn confirm_sms_import(
             continue;
         }
 
+        let resolved_occurred_at = item
+            .occurred_at
+            .or_else(|| parse_single_sms(item.index, &item.raw_text).occurred_at)
+            .unwrap_or_else(Utc::now);
+
         let inserted = sqlx::query_as::<_, TransactionRecord>(
             r#"
             INSERT INTO transactions (
@@ -254,7 +259,7 @@ pub async fn confirm_sms_import(
         .bind(&item.counterparty)
         .bind(&item.description)
         .bind(&item.reference_id)
-        .bind(item.occurred_at.unwrap_or_else(Utc::now))
+        .bind(resolved_occurred_at)
         .bind(&item.raw_sms_hash)
         .bind(&item.raw_text)
         .bind(item.available_balance_after)

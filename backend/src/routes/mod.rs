@@ -54,6 +54,7 @@ pub fn api_router() -> Router<AppState> {
         .route("/accounts/:id/transactions", get(accounts::account_transactions))
         // Transactions
         .route("/transactions", get(transactions::list_transactions).post(transactions::create_transaction))
+        .route("/transactions/transfer", post(transactions::transfer_between_accounts))
         .route("/transactions/:id", patch(transactions::update_transaction).delete(transactions::delete_transaction))
         // SMS Import
         .route("/sms/parse", post(sms::parse_sms_batch))

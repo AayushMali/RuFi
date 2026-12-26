@@ -1,12 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../core/theme.dart';
+import '../models/models.dart';
 import '../providers/app_state.dart';
 import '../widgets/anime_avatar.dart';
 
 class BudgetsScreen extends StatelessWidget {
   const BudgetsScreen({super.key});
+
+  Future<void> _changeMonth(AppStateProvider state, int deltaMonths) async {
+    final parsed = DateTime.tryParse('${state.selectedMonth}-01') ?? DateTime.now();
+    final next = DateTime(parsed.year, parsed.month + deltaMonths, 1);
+    state.selectedMonth = DateFormat('yyyy-MM').format(next);
+    await state.fetchBudgetSummary();
+  }
 
   Future<void> _setMonthlyIncomeDialog(BuildContext context, AppStateProvider state) async {
     final ctrl = TextEditingController(
@@ -41,25 +50,29 @@ class BudgetsScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _createCustomRuleDialog(BuildContext context, AppStateProvider state) async {
-    final nameCtrl = TextEditingController();
-    final needsCtrl = TextEditingController(text: '50');
-    final wantsCtrl = TextEditingController(text: '30');
-    final savingsCtrl = TextEditingController(text: '20');
+  Future<void> _ruleDialog(BuildContext context, AppStateProvider state, {BudgetRuleModel? existing}) async {
+    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    final needs = existing?.allocations.where((a) => a.bucket == 'Needs').firstOrNull?.percentage ?? 50;
+    final wants = existing?.allocations.where((a) => a.bucket == 'Wants').firstOrNull?.percentage ?? 30;
+    final savings = existing?.allocations.where((a) => a.bucket == 'Savings').firstOrNull?.percentage ?? 20;
+
+    final needsCtrl = TextEditingController(text: needs.toStringAsFixed(0));
+    final wantsCtrl = TextEditingController(text: wants.toStringAsFixed(0));
+    final savingsCtrl = TextEditingController(text: savings.toStringAsFixed(0));
     String? error;
 
     await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
-          title: const Text('Create Custom Budget Rule'),
+          title: Text(existing == null ? 'Create Custom Budget Rule' : 'Edit Budget Rule'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
                   controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Rule Name (e.g. Aggressive 40/20/40)'),
+                  decoration: const InputDecoration(labelText: 'Rule Name (e.g. 40/20/40)'),
                 ),
                 const SizedBox(height: 10),
                 TextField(
@@ -90,9 +103,13 @@ class BudgetsScreen extends StatelessWidget {
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
             FilledButton(
               onPressed: () async {
-                final n = double.tryParse(needsCtrl.text) ?? 0;
-                final w = double.tryParse(wantsCtrl.text) ?? 0;
-                final s = double.tryParse(savingsCtrl.text) ?? 0;
+                final n = double.tryParse(needsCtrl.text) ?? -1;
+                final w = double.tryParse(wantsCtrl.text) ?? -1;
+                final s = double.tryParse(savingsCtrl.text) ?? -1;
+                if (n < 0 || w < 0 || s < 0 || n > 100 || w > 100 || s > 100) {
+                  setState(() => error = 'Each bucket must be between 0% and 100%');
+                  return;
+                }
                 if ((n + w + s - 100).abs() > 0.01) {
                   setState(() => error = 'Percentages must add up to 100%');
                   return;
@@ -101,7 +118,7 @@ class BudgetsScreen extends StatelessWidget {
                   setState(() => error = 'Rule name is required');
                   return;
                 }
-                await state.api.post('/budgets/rules', {
+                final payload = {
                   'name': nameCtrl.text.trim(),
                   'is_selected': true,
                   'allocations': [
@@ -109,12 +126,65 @@ class BudgetsScreen extends StatelessWidget {
                     {'bucket': 'Wants', 'percentage': w.toStringAsFixed(2)},
                     {'bucket': 'Savings', 'percentage': s.toStringAsFixed(2)},
                   ],
-                });
+                };
+                if (existing == null) {
+                  await state.api.post('/budgets/rules', payload);
+                } else {
+                  await state.api.patch('/budgets/rules/${existing.id}', payload);
+                }
                 await state.fetchBudgetRules();
                 await state.fetchBudgetSummary();
                 if (ctx.mounted) Navigator.pop(ctx);
               },
-              child: const Text('Create & Apply'),
+              child: Text(existing == null ? 'Create & Apply' : 'Save Changes'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _createCategoryDialog(BuildContext context, AppStateProvider state) async {
+    final nameCtrl = TextEditingController();
+    String bucket = 'Wants';
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: const Text('Add Custom Category'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'Category Name (e.g. Manga & Collectibles)'),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                value: bucket,
+                decoration: const InputDecoration(labelText: 'Budget Bucket'),
+                items: const [
+                  DropdownMenuItem(value: 'Needs', child: Text('Needs')),
+                  DropdownMenuItem(value: 'Wants', child: Text('Wants')),
+                  DropdownMenuItem(value: 'Savings', child: Text('Savings')),
+                ],
+                onChanged: (v) => setState(() => bucket = v!),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () async {
+                if (nameCtrl.text.trim().isEmpty) return;
+                await state.api.post('/budgets/categories', {
+                  'name': nameCtrl.text.trim(),
+                  'bucket': bucket,
+                });
+                await state.fetchCategories();
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              child: const Text('Add'),
             ),
           ],
         ),
@@ -132,8 +202,13 @@ class BudgetsScreen extends StatelessWidget {
         title: const Text('Budgets & Rules'),
         actions: [
           IconButton(
+            tooltip: 'Add Category',
+            onPressed: () => _createCategoryDialog(context, state),
+            icon: const Icon(Icons.label_outline_rounded),
+          ),
+          IconButton(
             tooltip: 'Create Custom Rule',
-            onPressed: () => _createCustomRuleDialog(context, state),
+            onPressed: () => _ruleDialog(context, state),
             icon: const Icon(Icons.add_chart_rounded),
           ),
         ],
@@ -141,6 +216,25 @@ class BudgetsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
         children: [
+          // Month Switcher
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              IconButton(
+                onPressed: () => _changeMonth(state, -1),
+                icon: const Icon(Icons.chevron_left_rounded),
+              ),
+              Text(
+                state.selectedMonth,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+              IconButton(
+                onPressed: () => _changeMonth(state, 1),
+                icon: const Icon(Icons.chevron_right_rounded),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           Card(
             child: ListTile(
               title: Text('Monthly Salary (${summary?.month ?? state.selectedMonth})'),
@@ -155,9 +249,20 @@ class BudgetsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          const Text(
-            'Select Budgeting Rule',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Select Budgeting Rule',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              ),
+              if (summary?.activeRule != null)
+                TextButton.icon(
+                  onPressed: () => _ruleDialog(context, state, existing: summary!.activeRule),
+                  icon: const Icon(Icons.edit_rounded, size: 16),
+                  label: const Text('Edit Active'),
+                ),
+            ],
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -245,6 +350,19 @@ class BudgetsScreen extends StatelessWidget {
               ),
             ),
           ],
+          const SizedBox(height: 16),
+          const Text(
+            'Categories',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: state.categories
+                .map((c) => Chip(label: Text('${c.name} (${c.bucket})')))
+                .toList(),
+          ),
         ],
       ),
     );

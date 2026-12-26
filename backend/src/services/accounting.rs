@@ -49,6 +49,14 @@ pub fn compute_equal_splits(
             "At least one participant is required".to_string(),
         ));
     }
+    let mut seen = std::collections::HashSet::with_capacity(participants.len());
+    for uid in participants {
+        if !seen.insert(*uid) {
+            return Err(AppError::BadRequest(
+                "Duplicate participant in split".to_string(),
+            ));
+        }
+    }
     let count = Decimal::from(participants.len() as u64);
     let base_share = (total_amount / count).round_dp_with_strategy(
         2,
@@ -87,6 +95,14 @@ pub fn validate_custom_splits(
         return Err(AppError::BadRequest(
             "At least one participant split is required".to_string(),
         ));
+    }
+    let mut seen = std::collections::HashSet::with_capacity(splits.len());
+    for (uid, _) in splits {
+        if !seen.insert(*uid) {
+            return Err(AppError::BadRequest(
+                "Duplicate participant in custom split".to_string(),
+            ));
+        }
     }
     let mut sum = Decimal::ZERO;
     for (_, amt) in splits {

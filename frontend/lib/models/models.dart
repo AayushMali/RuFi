@@ -229,6 +229,7 @@ class ParsedSmsCandidate {
   String? counterparty;
   String? transactionDate;
   String? transactionTime;
+  DateTime? occurredAt;
   String? referenceId;
   double? availableBalance;
   String description;
@@ -252,6 +253,7 @@ class ParsedSmsCandidate {
     this.counterparty,
     this.transactionDate,
     this.transactionTime,
+    this.occurredAt,
     this.referenceId,
     this.availableBalance,
     required this.description,
@@ -279,6 +281,7 @@ class ParsedSmsCandidate {
       counterparty: json['counterparty'],
       transactionDate: json['transaction_date'],
       transactionTime: json['transaction_time'],
+      occurredAt: json['occurred_at'] != null ? DateTime.tryParse(json['occurred_at']) : null,
       referenceId: json['reference_id'],
       availableBalance: json['available_balance'] != null ? parseMoney(json['available_balance']) : null,
       description: json['description'] ?? '',
