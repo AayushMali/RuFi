@@ -33,6 +33,14 @@ Source Report: [Tester/TESTER_REPORT.md](file:///Users/aayushmali/Developer/Proj
 | 3-Tier Command Center `HomeScreen` | Confirmed | Implemented — Pending TESTER Verification | Tier 1: Split Anime Identity + Net Worth & Cashflow Sparkline (`_CashflowSparklinePainter`); Tier 2: Bank Account Cards + Budget Pulse Donut + Squads; Tier 3: Recent Activity Feed + Inline Quick SMS Paste Box (`SmsImportScreen(initialText: ...)`). |
 | `transactions_screen.dart` lint & single-port web serving | Confirmed | Implemented — Pending TESTER Verification | Fixed `use_build_context_synchronously` in `transactions_screen.dart`, added `ServeDir("../frontend/build/web")` fallback in `backend/src/lib.rs`, and restarted `rufi-backend` on `0.0.0.0:8080`. |
 
+## Batch-5 QoL, Error Handling & Polish (Implemented — Pending TESTER Verification)
+
+| Item | Classification | Status | Implementation & Test Evidence |
+|---|---|---|---|
+| `AuthScreen` `kDebugMode` prefill & `AutofillGroup` | Confirmed | Implemented — Pending TESTER Verification | Added `kDebugMode` prefill (`TODO(pre-release)`), `AutofillGroup` + `AutofillHints`, and `RuFiAmbientBackground` in `auth_screen.dart`. |
+| Missing `try/catch` error handling in sheets | Confirmed | Implemented — Pending TESTER Verification | Added `try/catch` + user feedback in `squad_screen.dart` (`_loadGroup`, `_createGroupSheet`, `_addMemberSheet` + `onSubmitted` search), `profile_screen.dart` (`_pickAndUploadImage`, `_reconcileSheet`), and `budgets_screen.dart` (`_changeMonth`). |
+| Lint fixes & smooth theme transitions | Confirmed | Implemented — Pending TESTER Verification | Fixed `use_build_context_synchronously` (`transactions_screen.dart`), `prefer_const_constructors` (`home_screen.dart`), and added `AnimatedTheme` (`main.dart`) + `AnimatedContainer` (`RuFiAmbientBackground`). |
+
 ## Latest Verification Run
 - `cargo test` (unit): **7 passed; 0 failed**
 - `cargo test` (`regression_suite.rs`): **1 passed; 0 failed** (1.62s)

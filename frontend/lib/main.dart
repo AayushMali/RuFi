@@ -25,6 +25,12 @@ class RuFiApp extends StatelessWidget {
       title: 'RuFi',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.buildDarkTheme(state.activeTheme, state.activeAccentColor),
+      builder: (context, child) => AnimatedTheme(
+        data: Theme.of(context),
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
+        child: child ?? const SizedBox.shrink(),
+      ),
       home: state.initializing
           ? const Scaffold(
               body: Center(child: CircularProgressIndicator()),

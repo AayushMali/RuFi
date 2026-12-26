@@ -43,8 +43,14 @@ class _SquadScreenState extends State<SquadScreen> {
         _balances = SquadBalanceReportModel.fromJson(balData);
         _settlements = stlData.map((e) => SettlementModel.fromJson(e)).toList();
       });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to load squad: $e')),
+        );
+      }
     } finally {
-      setState(() => _loadingGroup = false);
+      if (mounted) setState(() => _loadingGroup = false);
     }
   }
 
@@ -82,11 +88,15 @@ class _SquadScreenState extends State<SquadScreen> {
                   setModalState(() => error = 'Squad name is required');
                   return;
                 }
-                final created = await state.api.post('/groups', {'name': nameCtrl.text.trim()})
-                    as Map<String, dynamic>;
-                await state.fetchGroups();
-                if (ctx.mounted) Navigator.pop(ctx);
-                await _loadGroup(created['id']);
+                try {
+                  final created = await state.api.post('/groups', {'name': nameCtrl.text.trim()})
+                      as Map<String, dynamic>;
+                  await state.fetchGroups();
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  await _loadGroup(created['id']);
+                } catch (e) {
+                  setModalState(() => error = e.toString());
+                }
               },
               child: const Text('Create Squad'),
             ),
@@ -101,6 +111,21 @@ class _SquadScreenState extends State<SquadScreen> {
     final state = context.read<AppStateProvider>();
     final searchCtrl = TextEditingController();
     List<PublicUserProfile> results = [];
+    String? searchError;
+
+    Future<void> runSearch(void Function(void Function()) setModalState) async {
+      try {
+        setModalState(() => searchError = null);
+        final data = await state.api.get(
+          '/users/search?q=${Uri.encodeComponent(searchCtrl.text)}',
+        ) as List<dynamic>;
+        setModalState(() {
+          results = data.map((e) => PublicUserProfile.fromJson(e)).toList();
+        });
+      } catch (e) {
+        setModalState(() => searchError = e.toString());
+      }
+    }
 
     await showRuFiSheet(
       context: context,
@@ -112,21 +137,19 @@ class _SquadScreenState extends State<SquadScreen> {
           children: [
             TextField(
               controller: searchCtrl,
+              onSubmitted: (_) => runSearch(setModalState),
               decoration: InputDecoration(
                 labelText: 'Search username',
                 suffixIcon: IconButton(
                   icon: const Icon(Icons.search),
-                  onPressed: () async {
-                    final data = await state.api.get(
-                      '/users/search?q=${Uri.encodeComponent(searchCtrl.text)}',
-                    ) as List<dynamic>;
-                    setModalState(() {
-                      results = data.map((e) => PublicUserProfile.fromJson(e)).toList();
-                    });
-                  },
+                  onPressed: () => runSearch(setModalState),
                 ),
               ),
             ),
+            if (searchError != null) ...[
+              const SizedBox(height: 8),
+              Text(searchError!, style: const TextStyle(color: AppTheme.negative, fontSize: 12)),
+            ],
             const SizedBox(height: 12),
             SizedBox(
               height: 220,

@@ -13,12 +13,20 @@ class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
   Future<void> _pickAndUploadImage(BuildContext context, AppStateProvider state, String kind) async {
-    final picker = ImagePicker();
-    final file = await picker.pickImage(source: ImageSource.gallery, maxWidth: 1024);
-    if (file == null) return;
-    final bytes = await file.readAsBytes();
-    await state.api.uploadImage('/profile/avatar', bytes, file.name, kind);
-    await state.refreshAll();
+    try {
+      final picker = ImagePicker();
+      final file = await picker.pickImage(source: ImageSource.gallery, maxWidth: 1024);
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      await state.api.uploadImage('/profile/avatar', bytes, file.name, kind);
+      await state.refreshAll();
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Image upload failed: $e')),
+        );
+      }
+    }
   }
 
   Future<void> _editProfileSheet(BuildContext context, AppStateProvider state) async {
@@ -163,32 +171,46 @@ class ProfileScreen extends StatelessWidget {
   Future<void> _reconcileSheet(
       BuildContext context, AppStateProvider state, BankAccount account) async {
     final balCtrl = TextEditingController(text: account.currentBalance.toStringAsFixed(2));
+    String? error;
     await showRuFiSheet(
       context: context,
       title: 'Reconcile ${account.nickname}',
       subtitle: 'Update current balance to match your bank statement',
-      builder: (ctx) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            controller: balCtrl,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: 'Verified Balance (₹)'),
-          ),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: () async {
-              final bal = double.tryParse(balCtrl.text);
-              if (bal == null) return;
-              await state.api.post('/accounts/${account.id}/reconcile', {
-                'current_balance': bal.toStringAsFixed(2),
-              });
-              await state.refreshAll();
-              if (ctx.mounted) Navigator.pop(ctx);
-            },
-            child: const Text('Update Balance'),
-          ),
-        ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: balCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Verified Balance (₹)'),
+            ),
+            if (error != null) ...[
+              const SizedBox(height: 8),
+              Text(error!, style: const TextStyle(color: AppTheme.negative, fontSize: 12)),
+            ],
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () async {
+                final bal = double.tryParse(balCtrl.text);
+                if (bal == null) {
+                  setModalState(() => error = 'Enter a valid numeric balance');
+                  return;
+                }
+                try {
+                  await state.api.post('/accounts/${account.id}/reconcile', {
+                    'current_balance': bal.toStringAsFixed(2),
+                  });
+                  await state.refreshAll();
+                  if (ctx.mounted) Navigator.pop(ctx);
+                } catch (e) {
+                  setModalState(() => error = e.toString());
+                }
+              },
+              child: const Text('Update Balance'),
+            ),
+          ],
+        ),
       ),
     );
   }

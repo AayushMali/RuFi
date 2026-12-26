@@ -381,6 +381,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 onPressed: selectedIds.isEmpty
                     ? null
                     : () async {
+                        final messenger = ScaffoldMessenger.of(context);
                         await state.api.post('/groups/$groupId/expenses', {
                           'paid_by_user_id': state.user!.id,
                           'bank_account_id': tx.bankAccountId,
@@ -392,7 +393,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                           'split_method': 'equal',
                           'participant_ids': selectedIds.toList(),
                         });
-                        final messenger = ScaffoldMessenger.of(context);
                         await state.refreshAll();
                         if (ctx.mounted) {
                           Navigator.pop(ctx);

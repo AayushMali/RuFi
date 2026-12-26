@@ -12,11 +12,19 @@ import '../widgets/rufi_widgets.dart';
 class BudgetsScreen extends StatelessWidget {
   const BudgetsScreen({super.key});
 
-  Future<void> _changeMonth(AppStateProvider state, int deltaMonths) async {
+  Future<void> _changeMonth(BuildContext context, AppStateProvider state, int deltaMonths) async {
     final parsed = DateTime.tryParse('${state.selectedMonth}-01') ?? DateTime.now();
     final next = DateTime(parsed.year, parsed.month + deltaMonths, 1);
     state.selectedMonth = DateFormat('yyyy-MM').format(next);
-    await state.fetchBudgetSummary();
+    try {
+      await state.fetchBudgetSummary();
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to load month summary: $e')),
+        );
+      }
+    }
   }
 
   Future<void> _setMonthlyIncomeSheet(BuildContext context, AppStateProvider state) async {
@@ -257,9 +265,9 @@ class BudgetsScreen extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              IconButton(onPressed: () => _changeMonth(state, -1), icon: const Icon(Icons.chevron_left_rounded)),
+              IconButton(onPressed: () => _changeMonth(context, state, -1), icon: const Icon(Icons.chevron_left_rounded)),
               Text(state.selectedMonth, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-              IconButton(onPressed: () => _changeMonth(state, 1), icon: const Icon(Icons.chevron_right_rounded)),
+              IconButton(onPressed: () => _changeMonth(context, state, 1), icon: const Icon(Icons.chevron_right_rounded)),
             ],
           ),
         ),

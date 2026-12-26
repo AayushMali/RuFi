@@ -510,7 +510,7 @@ class _MonthlyPulseCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Remaining', style: const TextStyle(color: AppTheme.textMuted, fontSize: 11)),
+                    const Text('Remaining', style: TextStyle(color: AppTheme.textMuted, fontSize: 11)),
                     Text(formatInr(summary.totalRemainingFromIncome), style: AppTheme.moneyBase.copyWith(fontSize: 16, color: AppTheme.positive)),
                     const SizedBox(height: 6),
                     Text('Spent: ${formatInr(summary.totalPersonalSpent)}', style: TextStyle(fontSize: 12, color: primary)),

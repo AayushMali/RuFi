@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -20,6 +21,16 @@ class _AuthScreenState extends State<AuthScreen> {
   final _passwordCtrl = TextEditingController();
   String _selectedThemeId = 'cyber-shinobi';
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    if (kDebugMode) {
+      // TODO(pre-release): remove hardcoded debug credentials before shipping
+      _emailCtrl.text = 'aayushmali737@gmail.com';
+      _passwordCtrl.text = 'Aayushmali@1234';
+    }
+  }
 
   @override
   void dispose() {
@@ -58,18 +69,7 @@ class _AuthScreenState extends State<AuthScreen> {
     final gradEnd = AppTheme.hexToColor(selectedTheme?.bannerGradientEnd ?? '#0E7490');
 
     return Scaffold(
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              gradStart.withValues(alpha: 0.35),
-              AppTheme.bgDark,
-              gradEnd.withValues(alpha: 0.25),
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
+      body: RuFiAmbientBackground(
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
@@ -77,7 +77,8 @@ class _AuthScreenState extends State<AuthScreen> {
               constraints: const BoxConstraints(maxWidth: 460),
               child: RuFiCard(
                 padding: const EdgeInsets.all(26),
-                child: Column(
+                child: AutofillGroup(
+                  child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Row(
@@ -122,12 +123,14 @@ class _AuthScreenState extends State<AuthScreen> {
                     TextField(
                       controller: _emailCtrl,
                       keyboardType: TextInputType.emailAddress,
+                      autofillHints: const [AutofillHints.email],
                       decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.email_outlined)),
                     ),
                     if (isRegister) ...[
                       const SizedBox(height: 12),
                       TextField(
                         controller: _usernameCtrl,
+                        autofillHints: const [AutofillHints.username],
                         decoration: const InputDecoration(
                           labelText: 'Username (e.g. cyber_renji)',
                           prefixIcon: Icon(Icons.alternate_email),
@@ -136,6 +139,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       const SizedBox(height: 12),
                       TextField(
                         controller: _displayCtrl,
+                        autofillHints: const [AutofillHints.name],
                         decoration: const InputDecoration(
                           labelText: 'Display Name',
                           prefixIcon: Icon(Icons.badge_outlined),
@@ -146,6 +150,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     TextField(
                       controller: _passwordCtrl,
                       obscureText: true,
+                      autofillHints: const [AutofillHints.password],
                       decoration: const InputDecoration(
                         labelText: 'Password (min 8 chars)',
                         prefixIcon: Icon(Icons.lock_outline),
@@ -239,6 +244,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                     ),
                   ],
+                  ),
                 ),
               ),
             ),

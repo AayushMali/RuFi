@@ -13,7 +13,9 @@ class RuFiAmbientBackground extends StatelessWidget {
     final state = context.watch<AppStateProvider>();
     final spec = AppTheme.specFor(state.user?.themeId);
 
-    return Container(
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutCubic,
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
