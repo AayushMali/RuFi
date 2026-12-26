@@ -6,6 +6,7 @@ import '../core/theme.dart';
 import '../models/models.dart';
 import '../providers/app_state.dart';
 import '../widgets/anime_avatar.dart';
+import '../widgets/rufi_widgets.dart';
 
 class SquadScreen extends StatefulWidget {
   const SquadScreen({super.key});
@@ -16,6 +17,7 @@ class SquadScreen extends StatefulWidget {
 
 class _SquadScreenState extends State<SquadScreen> {
   String? _selectedGroupId;
+  int _sectionTab = 0; // 0 = Expenses, 1 = Balances, 2 = Settlements
   List<PublicUserProfile> _members = [];
   List<SharedExpenseModel> _expenses = [];
   SquadBalanceReportModel? _balances;
@@ -53,111 +55,119 @@ class _SquadScreenState extends State<SquadScreen> {
     return null;
   }
 
-  Future<void> _createGroupDialog() async {
+  Future<void> _createGroupSheet() async {
     final nameCtrl = TextEditingController();
     final state = context.read<AppStateProvider>();
-    await showDialog(
+    String? error;
+    await showRuFiSheet(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Create New Squad'),
-        content: TextField(
-          controller: nameCtrl,
-          decoration: const InputDecoration(labelText: 'Squad Name (e.g. Night Owls)'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () async {
-              if (nameCtrl.text.trim().isEmpty) return;
-              final created = await state.api.post('/groups', {'name': nameCtrl.text.trim()})
-                  as Map<String, dynamic>;
-              await state.fetchGroups();
-              if (ctx.mounted) Navigator.pop(ctx);
-              await _loadGroup(created['id']);
-            },
-            child: const Text('Create'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _addMemberDialog() async {
-    if (_selectedGroupId == null) return;
-    final state = context.read<AppStateProvider>();
-    final searchCtrl = TextEditingController();
-    List<PublicUserProfile> results = [];
-
-    await showDialog(
-      context: context,
+      title: 'Create New Squad',
+      subtitle: 'Start a private Discord-style expense group',
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => AlertDialog(
-          title: const Text('Invite Friend by Username'),
-          content: SizedBox(
-            width: 360,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: searchCtrl,
-                  decoration: InputDecoration(
-                    labelText: 'Search username or name',
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.search),
-                      onPressed: () async {
-                        final data = await state.api.get(
-                          '/users/search?q=${Uri.encodeComponent(searchCtrl.text)}',
-                        ) as List<dynamic>;
-                        setModalState(() {
-                          results = data.map((e) => PublicUserProfile.fromJson(e)).toList();
-                        });
-                      },
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  height: 200,
-                  child: ListView.builder(
-                    itemCount: results.length,
-                    itemBuilder: (_, i) {
-                      final u = results[i];
-                      return ListTile(
-                        leading: AnimeAvatar(
-                          displayName: u.displayName,
-                          avatarUrl: u.avatarUrl,
-                          accentHex: u.accentColor,
-                          radius: 18,
-                          serverOrigin: state.api.serverOrigin,
-                        ),
-                        title: Text(u.displayName),
-                        subtitle: Text('@${u.username}'),
-                        trailing: FilledButton(
-                          onPressed: () async {
-                            await state.api.post('/groups/$_selectedGroupId/members', {
-                              'user_id': u.id,
-                            });
-                            if (ctx.mounted) Navigator.pop(ctx);
-                            await _loadGroup(_selectedGroupId!);
-                          },
-                          child: const Text('Add'),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
+        builder: (ctx, setModalState) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(labelText: 'Squad Name (e.g. Night Owls)'),
             ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+            if (error != null) ...[
+              const SizedBox(height: 8),
+              Text(error!, style: const TextStyle(color: AppTheme.negative, fontSize: 12)),
+            ],
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () async {
+                if (nameCtrl.text.trim().isEmpty) {
+                  setModalState(() => error = 'Squad name is required');
+                  return;
+                }
+                final created = await state.api.post('/groups', {'name': nameCtrl.text.trim()})
+                    as Map<String, dynamic>;
+                await state.fetchGroups();
+                if (ctx.mounted) Navigator.pop(ctx);
+                await _loadGroup(created['id']);
+              },
+              child: const Text('Create Squad'),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Future<void> _addSharedExpenseDialog() async {
+  Future<void> _addMemberSheet() async {
+    if (_selectedGroupId == null) return;
+    final state = context.read<AppStateProvider>();
+    final searchCtrl = TextEditingController();
+    List<PublicUserProfile> results = [];
+
+    await showRuFiSheet(
+      context: context,
+      title: 'Invite Friend',
+      subtitle: 'Search by username or display name',
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: searchCtrl,
+              decoration: InputDecoration(
+                labelText: 'Search username',
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.search),
+                  onPressed: () async {
+                    final data = await state.api.get(
+                      '/users/search?q=${Uri.encodeComponent(searchCtrl.text)}',
+                    ) as List<dynamic>;
+                    setModalState(() {
+                      results = data.map((e) => PublicUserProfile.fromJson(e)).toList();
+                    });
+                  },
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 220,
+              child: results.isEmpty
+                  ? const Center(child: Text('Search to find registered friends', style: TextStyle(color: AppTheme.textMuted)))
+                  : ListView.builder(
+                      itemCount: results.length,
+                      itemBuilder: (_, i) {
+                        final u = results[i];
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: AnimeAvatar(
+                            displayName: u.displayName,
+                            avatarUrl: u.avatarUrl,
+                            accentHex: u.accentColor,
+                            radius: 18,
+                            serverOrigin: state.api.serverOrigin,
+                          ),
+                          title: Text(u.displayName),
+                          subtitle: Text('@${u.username}'),
+                          trailing: FilledButton(
+                            onPressed: () async {
+                              await state.api.post('/groups/$_selectedGroupId/members', {
+                                'user_id': u.id,
+                              });
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              await _loadGroup(_selectedGroupId!);
+                            },
+                            child: const Text('Add'),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _addSharedExpenseSheet() async {
     if (_selectedGroupId == null || _members.isEmpty) return;
     final state = context.read<AppStateProvider>();
     final descCtrl = TextEditingController();
@@ -167,96 +177,94 @@ class _SquadScreenState extends State<SquadScreen> {
     String splitMethod = 'equal';
     final selectedIds = _members.map((m) => m.id).toSet();
     final customCtrls = {for (final m in _members) m.id: TextEditingController()};
+    String? error;
 
-    await showDialog(
+    await showRuFiSheet(
       context: context,
+      title: 'Split Squad Expense',
+      subtitle: 'Divide a bill equally or with custom amounts',
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => AlertDialog(
-          title: const Text('Add Shared Expense'),
-          content: SizedBox(
-            width: 400,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
-                    controller: descCtrl,
-                    decoration: const InputDecoration(labelText: 'Description (e.g. Dinner)'),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: amtCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(labelText: 'Total Amount (₹)'),
-                  ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    value: paidBy,
-                    decoration: const InputDecoration(labelText: 'Paid By'),
-                    items: _members
-                        .map((m) => DropdownMenuItem(value: m.id, child: Text(m.displayName)))
-                        .toList(),
-                    onChanged: (v) => setModalState(() => paidBy = v!),
-                  ),
-                  if (paidBy == state.user!.id && state.accounts.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    DropdownButtonFormField<String>(
-                      value: bankAccountId,
-                      decoration: const InputDecoration(labelText: 'Source Bank Account'),
-                      items: state.accounts
-                          .map((a) => DropdownMenuItem(
-                              value: a.id, child: Text('${a.bankName} - ${a.nickname}')))
-                          .toList(),
-                      onChanged: (v) => setModalState(() => bankAccountId = v),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  SegmentedButton<String>(
-                    segments: const [
-                      ButtonSegment(value: 'equal', label: Text('Equal Split')),
-                      ButtonSegment(value: 'custom', label: Text('Custom Amounts')),
-                    ],
-                    selected: {splitMethod},
-                    onSelectionChanged: (v) => setModalState(() => splitMethod = v.first),
-                  ),
-                  const SizedBox(height: 10),
-                  ..._members.map((m) {
-                    if (splitMethod == 'equal') {
-                      return CheckboxListTile(
-                        dense: true,
-                        title: Text(m.displayName),
-                        value: selectedIds.contains(m.id),
-                        onChanged: (checked) {
-                          setModalState(() {
-                            if (checked == true) {
-                              selectedIds.add(m.id);
-                            } else {
-                              selectedIds.remove(m.id);
-                            }
-                          });
-                        },
-                      );
-                    }
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: TextField(
-                        controller: customCtrls[m.id],
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: InputDecoration(labelText: '${m.displayName} share (₹)'),
-                      ),
-                    );
-                  }),
-                ],
-              ),
+        builder: (ctx, setModalState) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: descCtrl,
+              decoration: const InputDecoration(labelText: 'Description (e.g. Ramen Night)'),
             ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            const SizedBox(height: 10),
+            TextField(
+              controller: amtCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Total Amount (₹)'),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              initialValue: paidBy,
+              decoration: const InputDecoration(labelText: 'Paid By'),
+              items: _members
+                  .map((m) => DropdownMenuItem(value: m.id, child: Text(m.displayName)))
+                  .toList(),
+              onChanged: (v) => setModalState(() => paidBy = v!),
+            ),
+            if (paidBy == state.user!.id && state.accounts.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: bankAccountId,
+                decoration: const InputDecoration(labelText: 'Source Bank Account'),
+                items: state.accounts
+                    .map((a) => DropdownMenuItem(value: a.id, child: Text('${a.bankName} - ${a.nickname}')))
+                    .toList(),
+                onChanged: (v) => setModalState(() => bankAccountId = v),
+              ),
+            ],
+            const SizedBox(height: 12),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'equal', label: Text('Equal Split')),
+                ButtonSegment(value: 'custom', label: Text('Custom Amounts')),
+              ],
+              selected: {splitMethod},
+              onSelectionChanged: (v) => setModalState(() => splitMethod = v.first),
+            ),
+            const SizedBox(height: 10),
+            ..._members.map((m) {
+              if (splitMethod == 'equal') {
+                return CheckboxListTile(
+                  dense: true,
+                  title: Text(m.displayName),
+                  value: selectedIds.contains(m.id),
+                  onChanged: (checked) {
+                    setModalState(() {
+                      if (checked == true) {
+                        selectedIds.add(m.id);
+                      } else {
+                        selectedIds.remove(m.id);
+                      }
+                    });
+                  },
+                );
+              }
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: TextField(
+                  controller: customCtrls[m.id],
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(labelText: '${m.displayName} share (₹)'),
+                ),
+              );
+            }),
+            if (error != null) ...[
+              const SizedBox(height: 8),
+              Text(error!, style: const TextStyle(color: AppTheme.negative, fontSize: 12)),
+            ],
+            const SizedBox(height: 14),
             FilledButton(
               onPressed: () async {
                 final total = double.tryParse(amtCtrl.text);
-                if (total == null || total <= 0 || descCtrl.text.trim().isEmpty) return;
-
+                if (total == null || total <= 0 || descCtrl.text.trim().isEmpty) {
+                  setModalState(() => error = 'Enter a valid description and positive amount');
+                  return;
+                }
                 final body = <String, dynamic>{
                   'paid_by_user_id': paidBy,
                   'bank_account_id': paidBy == state.user!.id ? bankAccountId : null,
@@ -275,11 +283,14 @@ class _SquadScreenState extends State<SquadScreen> {
                           })
                       .toList();
                 }
-
-                await state.api.post('/groups/$_selectedGroupId/expenses', body);
-                await state.refreshAll();
-                if (ctx.mounted) Navigator.pop(ctx);
-                await _loadGroup(_selectedGroupId!);
+                try {
+                  await state.api.post('/groups/$_selectedGroupId/expenses', body);
+                  await state.refreshAll();
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  await _loadGroup(_selectedGroupId!);
+                } catch (e) {
+                  setModalState(() => error = e.toString());
+                }
               },
               child: const Text('Save Split'),
             ),
@@ -289,23 +300,22 @@ class _SquadScreenState extends State<SquadScreen> {
     );
   }
 
-  Future<void> _expenseActionsDialog(SharedExpenseModel exp) async {
+  Future<void> _expenseSheet(SharedExpenseModel exp) async {
     if (_selectedGroupId == null) return;
     final state = context.read<AppStateProvider>();
     final descCtrl = TextEditingController(text: exp.description);
     final amtCtrl = TextEditingController(text: exp.totalAmount.toStringAsFixed(2));
+    String? error;
 
-    await showDialog(
+    await showRuFiSheet(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Edit Shared Expense'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
+      title: 'Shared Expense',
+      subtitle: 'Edit details, delete, or inspect audit history',
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
-              controller: descCtrl,
-              decoration: const InputDecoration(labelText: 'Description'),
-            ),
+            TextField(controller: descCtrl, decoration: const InputDecoration(labelText: 'Description')),
             const SizedBox(height: 10),
             TextField(
               controller: amtCtrl,
@@ -314,145 +324,169 @@ class _SquadScreenState extends State<SquadScreen> {
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
-              onPressed: () async {
+              onPressed: () {
                 Navigator.pop(ctx);
-                await _showAuditHistory(exp.id);
+                _showAuditHistorySheet(exp.id);
               },
               icon: const Icon(Icons.history_rounded),
-              label: const Text('View Audit History'),
+              label: const Text('View Audit Timeline'),
+            ),
+            if (error != null) ...[
+              const SizedBox(height: 8),
+              Text(error!, style: const TextStyle(color: AppTheme.negative, fontSize: 12)),
+            ],
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () async {
+                      try {
+                        await state.api.delete('/groups/$_selectedGroupId/expenses/${exp.id}');
+                        await state.refreshAll();
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        await _loadGroup(_selectedGroupId!);
+                      } catch (e) {
+                        setModalState(() => error = e.toString());
+                      }
+                    },
+                    style: OutlinedButton.styleFrom(foregroundColor: AppTheme.negative),
+                    child: const Text('Delete'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 2,
+                  child: FilledButton(
+                    onPressed: () async {
+                      final amt = double.tryParse(amtCtrl.text);
+                      if (amt == null || amt <= 0 || descCtrl.text.trim().isEmpty) {
+                        setModalState(() => error = 'Enter valid description and positive amount');
+                        return;
+                      }
+                      try {
+                        await state.api.patch('/groups/$_selectedGroupId/expenses/${exp.id}', {
+                          'description': descCtrl.text.trim(),
+                          'total_amount': amt.toStringAsFixed(2),
+                        });
+                        await state.refreshAll();
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        await _loadGroup(_selectedGroupId!);
+                      } catch (e) {
+                        setModalState(() => error = e.toString());
+                      }
+                    },
+                    child: const Text('Save Changes'),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () async {
-              await state.api.delete('/groups/$_selectedGroupId/expenses/${exp.id}');
-              if (ctx.mounted) Navigator.pop(ctx);
-              await _loadGroup(_selectedGroupId!);
-            },
-            style: TextButton.styleFrom(foregroundColor: AppTheme.negative),
-            child: const Text('Delete'),
-          ),
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () async {
-              final amt = double.tryParse(amtCtrl.text);
-              if (amt == null || amt <= 0 || descCtrl.text.trim().isEmpty) return;
-              await state.api.patch('/groups/$_selectedGroupId/expenses/${exp.id}', {
-                'description': descCtrl.text.trim(),
-                'total_amount': amt.toStringAsFixed(2),
-              });
-              if (ctx.mounted) Navigator.pop(ctx);
-              await _loadGroup(_selectedGroupId!);
-            },
-            child: const Text('Save'),
-          ),
-        ],
       ),
     );
   }
 
-  Future<void> _showAuditHistory(String expenseId) async {
+  Future<void> _showAuditHistorySheet(String expenseId) async {
     if (_selectedGroupId == null) return;
     final state = context.read<AppStateProvider>();
     final logs = await state.api.get('/groups/$_selectedGroupId/expenses/$expenseId/audit')
         as List<dynamic>;
-
     if (!mounted) return;
-    await showDialog(
+    await showRuFiSheet(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Expense Audit Trail'),
-        content: SizedBox(
-          width: 380,
-          height: 260,
-          child: logs.isEmpty
-              ? const Center(child: Text('No audit entries recorded.'))
-              : ListView.builder(
-                  itemCount: logs.length,
-                  itemBuilder: (_, idx) {
-                    final log = logs[idx] as Map<String, dynamic>;
-                    final actor = _findMember(log['actor_user_id'] ?? '');
-                    return ListTile(
-                      dense: true,
-                      leading: const Icon(Icons.history_edu_rounded, size: 20),
-                      title: Text('${(log['action'] ?? '').toString().toUpperCase()} by ${actor?.displayName ?? 'Member'}'),
-                      subtitle: Text(log['created_at']?.toString() ?? ''),
-                    );
-                  },
-                ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
-        ],
-      ),
+      title: 'Audit Timeline',
+      subtitle: 'Immutable log of creates, edits, and deletes',
+      builder: (_) => logs.isEmpty
+          ? const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('No audit entries recorded.'),
+            )
+          : Column(
+              children: logs.map((item) {
+                final log = item as Map<String, dynamic>;
+                final actor = _findMember(log['actor_user_id'] ?? '');
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.history_edu_rounded),
+                  title: Text('${(log['action'] ?? '').toString().toUpperCase()} by ${actor?.displayName ?? 'Member'}'),
+                  subtitle: Text(log['created_at']?.toString() ?? ''),
+                );
+              }).toList(),
+            ),
     );
   }
 
-  Future<void> _recordSettlementDialog({String? fromId, String? toId, double? suggested}) async {
+  Future<void> _recordSettlementSheet({String? fromId, String? toId, double? suggested}) async {
     if (_selectedGroupId == null || _members.length < 2) return;
     final state = context.read<AppStateProvider>();
-    String payer = fromId ?? _members.first.id;
-    String receiver = toId ?? _members.last.id;
+    String payer = fromId ?? state.user!.id;
+    String receiver = toId ?? _members.firstWhere((m) => m.id != payer).id;
     final amtCtrl = TextEditingController(
       text: suggested != null ? suggested.toStringAsFixed(2) : '',
     );
     final noteCtrl = TextEditingController();
+    String? error;
 
-    await showDialog(
+    await showRuFiSheet(
       context: context,
+      title: 'Record Settlement',
+      subtitle: 'Repayments reduce squad debt without inflating income/expense budgets',
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => AlertDialog(
-          title: const Text('Record Repayment / Settlement'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DropdownButtonFormField<String>(
-                value: payer,
-                decoration: const InputDecoration(labelText: 'From (Who Paid)'),
-                items: _members
-                    .map((m) => DropdownMenuItem(value: m.id, child: Text(m.displayName)))
-                    .toList(),
-                onChanged: (v) => setModalState(() => payer = v!),
-              ),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                value: receiver,
-                decoration: const InputDecoration(labelText: 'To (Who Received)'),
-                items: _members
-                    .map((m) => DropdownMenuItem(value: m.id, child: Text(m.displayName)))
-                    .toList(),
-                onChanged: (v) => setModalState(() => receiver = v!),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: amtCtrl,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Amount (₹)'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: noteCtrl,
-                decoration: const InputDecoration(labelText: 'Note (optional)'),
-              ),
+        builder: (ctx, setModalState) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DropdownButtonFormField<String>(
+              initialValue: payer,
+              decoration: const InputDecoration(labelText: 'From (Who Paid)'),
+              items: _members
+                  .map((m) => DropdownMenuItem(value: m.id, child: Text(m.displayName)))
+                  .toList(),
+              onChanged: (v) => setModalState(() => payer = v!),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              initialValue: receiver,
+              decoration: const InputDecoration(labelText: 'To (Who Received)'),
+              items: _members
+                  .map((m) => DropdownMenuItem(value: m.id, child: Text(m.displayName)))
+                  .toList(),
+              onChanged: (v) => setModalState(() => receiver = v!),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: amtCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Amount (₹)'),
+            ),
+            const SizedBox(height: 10),
+            TextField(controller: noteCtrl, decoration: const InputDecoration(labelText: 'Note (optional)')),
+            if (error != null) ...[
+              const SizedBox(height: 8),
+              Text(error!, style: const TextStyle(color: AppTheme.negative, fontSize: 12)),
             ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            const SizedBox(height: 16),
             FilledButton(
               onPressed: () async {
                 final amt = double.tryParse(amtCtrl.text);
-                if (amt == null || amt <= 0 || payer == receiver) return;
-                await state.api.post('/groups/$_selectedGroupId/settlements', {
-                  'from_user_id': payer,
-                  'to_user_id': receiver,
-                  'amount': amt.toStringAsFixed(2),
-                  'note': noteCtrl.text,
-                });
-                if (ctx.mounted) Navigator.pop(ctx);
-                await _loadGroup(_selectedGroupId!);
+                if (amt == null || amt <= 0 || payer == receiver) {
+                  setModalState(() => error = 'Select two different members and a positive amount');
+                  return;
+                }
+                try {
+                  await state.api.post('/groups/$_selectedGroupId/settlements', {
+                    'from_user_id': payer,
+                    'to_user_id': receiver,
+                    'amount': amt.toStringAsFixed(2),
+                    'note': noteCtrl.text,
+                  });
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  await _loadGroup(_selectedGroupId!);
+                } catch (e) {
+                  setModalState(() => error = e.toString());
+                }
               },
-              child: const Text('Record'),
+              child: const Text('Record Settlement'),
             ),
           ],
         ),
@@ -471,37 +505,33 @@ class _SquadScreenState extends State<SquadScreen> {
       });
     }
 
+    final myBalance = _balances?.memberBalances
+            .where((b) => b.userId == state.user?.id)
+            .firstOrNull
+            ?.netBalance ??
+        0.0;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Squad Ledger'),
         actions: [
           IconButton(
             tooltip: 'Create Squad',
-            onPressed: _createGroupDialog,
+            onPressed: _createGroupSheet,
             icon: const Icon(Icons.group_add_rounded),
           ),
         ],
       ),
       body: state.groups.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    'No squads yet. Create one or seed the 8-friend demo squad!',
-                    style: TextStyle(color: AppTheme.textMuted),
-                  ),
-                  const SizedBox(height: 14),
-                  FilledButton.icon(
-                    onPressed: _createGroupDialog,
-                    icon: const Icon(Icons.add),
-                    label: const Text('Create Squad'),
-                  ),
-                ],
-              ),
+          ? EmptyStateView(
+              icon: Icons.groups_rounded,
+              title: 'No Squads Yet',
+              subtitle: 'Create a private group or load the 8-friend demo squad from Home.',
+              actionLabel: 'Create Squad',
+              onAction: _createGroupSheet,
             )
           : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
               children: [
                 SizedBox(
                   height: 44,
@@ -522,183 +552,253 @@ class _SquadScreenState extends State<SquadScreen> {
                 ),
                 const SizedBox(height: 14),
                 if (_loadingGroup)
-                  const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+                  const Center(child: Padding(padding: EdgeInsets.all(28), child: CircularProgressIndicator()))
                 else ...[
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      FilledButton.icon(
-                        onPressed: _addSharedExpenseDialog,
-                        icon: const Icon(Icons.receipt_rounded, size: 18),
-                        label: const Text('Split Expense'),
+                  // Discord-style Guild Header & Net Standing
+                  Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(22),
+                      gradient: LinearGradient(
+                        colors: [
+                          Theme.of(context).colorScheme.primary.withValues(alpha: 0.35),
+                          Theme.of(context).colorScheme.surface,
+                        ],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
                       ),
-                      OutlinedButton.icon(
-                        onPressed: () => _recordSettlementDialog(),
-                        icon: const Icon(Icons.handshake_rounded, size: 18),
-                        label: const Text('Settle Up'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: _addMemberDialog,
-                        icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                        label: const Text('Add Friend'),
-                      ),
-                    ],
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'YOUR NET STANDING',
+                                  style: TextStyle(color: AppTheme.textMuted, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.8),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  myBalance > 0
+                                      ? 'Owed to you ${formatInr(myBalance)}'
+                                      : myBalance < 0
+                                          ? 'You owe ${formatInr(-myBalance)}'
+                                          : 'All settled up',
+                                  style: AppTheme.moneyBase.copyWith(
+                                    fontSize: 20,
+                                    color: myBalance > 0
+                                        ? AppTheme.positive
+                                        : myBalance < 0
+                                            ? AppTheme.negative
+                                            : Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            IconButton.filledTonal(
+                              onPressed: _addMemberSheet,
+                              icon: const Icon(Icons.person_add_alt_1_rounded),
+                              tooltip: 'Invite Friend',
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          height: 48,
+                          child: ListView.builder(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: _members.length,
+                            itemBuilder: (_, idx) {
+                              final m = _members[idx];
+                              return Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: Tooltip(
+                                  message: '${m.displayName} (@${m.username})',
+                                  child: AnimeAvatar(
+                                    displayName: m.displayName,
+                                    avatarUrl: m.avatarUrl,
+                                    accentHex: m.accentColor,
+                                    radius: 20,
+                                    serverOrigin: state.api.serverOrigin,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: FilledButton.icon(
+                                onPressed: _addSharedExpenseSheet,
+                                icon: const Icon(Icons.receipt_rounded, size: 18),
+                                label: const Text('Split Bill'),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () => _recordSettlementSheet(),
+                                icon: const Icon(Icons.handshake_rounded, size: 18),
+                                label: const Text('Settle Up'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
-                    'Squad Members',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+
+                  SegmentedButton<int>(
+                    segments: const [
+                      ButtonSegment(value: 0, label: Text('Expenses')),
+                      ButtonSegment(value: 1, label: Text('Balances')),
+                      ButtonSegment(value: 2, label: Text('Settlements')),
+                    ],
+                    selected: {_sectionTab},
+                    onSelectionChanged: (v) => setState(() => _sectionTab = v.first),
                   ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: 108,
-                    child: ListView.builder(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _members.length,
-                      itemBuilder: (_, idx) {
-                        final m = _members[idx];
-                        final bal = _balances?.memberBalances
-                            .where((b) => b.userId == m.id)
-                            .firstOrNull
-                            ?.netBalance ??
-                            0.0;
-                        return Container(
-                          width: 90,
-                          margin: const EdgeInsets.only(right: 10),
-                          child: Column(
+                  const SizedBox(height: 14),
+
+                  if (_sectionTab == 0) ...[
+                    if (_expenses.isEmpty)
+                      const EmptyStateView(
+                        icon: Icons.receipt_rounded,
+                        title: 'No Shared Expenses',
+                        subtitle: 'Tap Split Bill to log a group expense.',
+                      )
+                    else
+                      ..._expenses.map((exp) {
+                        final payer = _findMember(exp.paidByUserId);
+                        return RuFiCard(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(14),
+                          onTap: () => _expenseSheet(exp),
+                          child: Row(
                             children: [
                               AnimeAvatar(
-                                displayName: m.displayName,
-                                avatarUrl: m.avatarUrl,
-                                accentHex: m.accentColor,
-                                radius: 24,
+                                displayName: payer?.displayName ?? 'M',
+                                avatarUrl: payer?.avatarUrl,
+                                accentHex: payer?.accentColor ?? '#7C3AED',
+                                radius: 20,
                                 serverOrigin: state.api.serverOrigin,
                               ),
-                              const SizedBox(height: 5),
-                              Text(
-                                m.displayName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(exp.description, style: const TextStyle(fontWeight: FontWeight.w700)),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Paid by ${payer?.displayName ?? 'Member'} • ${exp.splitMethod} • ${DateFormat('dd MMM').format(exp.occurredAt.toLocal())}',
+                                      style: const TextStyle(color: AppTheme.textMuted, fontSize: 12),
+                                    ),
+                                  ],
+                                ),
                               ),
                               Text(
-                                bal >= 0 ? '+${formatInr(bal)}' : formatInr(bal),
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: bal > 0
-                                      ? AppTheme.positive
-                                      : bal < 0
-                                          ? AppTheme.negative
-                                          : AppTheme.textMuted,
-                                ),
+                                formatInr(exp.totalAmount),
+                                style: AppTheme.moneyBase.copyWith(fontSize: 15),
                               ),
                             ],
                           ),
                         );
-                      },
-                    ),
-                  ),
-                  if (_balances != null) ...[
-                    const SizedBox(height: 12),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Who Owes Whom',
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                            ),
-                            const SizedBox(height: 10),
-                            if (_balances!.simplifiedTransfers.isEmpty)
-                              const Text(
-                                'All settled up! Zero pending debts.',
-                                style: TextStyle(color: AppTheme.positive),
-                              )
-                            else
-                              ..._balances!.simplifiedTransfers.map((t) {
-                                final from = _findMember(t.fromUserId);
-                                final to = _findMember(t.toUserId);
-                                return ListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text(
-                                    '${from?.displayName ?? 'Member'} owes ${to?.displayName ?? 'Member'}',
-                                    style: const TextStyle(fontWeight: FontWeight.w600),
-                                  ),
-                                  trailing: TextButton(
-                                    onPressed: () => _recordSettlementDialog(
-                                      fromId: t.fromUserId,
-                                      toId: t.toUserId,
-                                      suggested: t.amount,
-                                    ),
-                                    child: Text(
-                                      '${formatInr(t.amount)} • Settle',
+                      }),
+                  ] else if (_sectionTab == 1) ...[
+                    if (_balances == null || _balances!.simplifiedTransfers.isEmpty)
+                      const EmptyStateView(
+                        icon: Icons.check_circle_outline_rounded,
+                        title: 'All Settled Up',
+                        subtitle: 'Zero pending debts in this squad.',
+                      )
+                    else
+                      ..._balances!.simplifiedTransfers.map((t) {
+                        final from = _findMember(t.fromUserId);
+                        final to = _findMember(t.toUserId);
+                        final canSettle = t.fromUserId == state.user?.id || t.toUserId == state.user?.id;
+                        return RuFiCard(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(14),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${from?.displayName ?? 'Member'} → ${to?.displayName ?? 'Member'}',
                                       style: const TextStyle(fontWeight: FontWeight.w700),
                                     ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      formatInr(t.amount),
+                                      style: AppTheme.moneyBase.copyWith(color: AppTheme.warning, fontSize: 16),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (canSettle)
+                                FilledButton(
+                                  onPressed: () => _recordSettlementSheet(
+                                    fromId: t.fromUserId,
+                                    toId: t.toUserId,
+                                    suggested: t.amount,
                                   ),
-                                );
-                              }),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 14),
-                  const Text(
-                    'Shared Expenses (tap to edit or view audit)',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 8),
-                  ..._expenses.map((exp) {
-                    final payer = _findMember(exp.paidByUserId);
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      child: ListTile(
-                        onTap: () => _expenseActionsDialog(exp),
-                        title: Text(exp.description, style: const TextStyle(fontWeight: FontWeight.w600)),
-                        subtitle: Text(
-                          'Paid by ${payer?.displayName ?? 'Member'} • ${exp.splitMethod} • ${DateFormat('dd MMM').format(exp.occurredAt.toLocal())}',
-                          style: const TextStyle(color: AppTheme.textMuted, fontSize: 12),
-                        ),
-                        trailing: Text(
-                          formatInr(exp.totalAmount),
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    );
-                  }),
-                  if (_settlements.isNotEmpty) ...[
-                    const SizedBox(height: 14),
-                    const Text(
-                      'Settlement History',
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 8),
-                    ..._settlements.map((s) {
-                      final from = _findMember(s.fromUserId);
-                      final to = _findMember(s.toUserId);
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        child: ListTile(
-                          leading: const Icon(Icons.check_circle_rounded, color: AppTheme.positive),
-                          title: Text('${from?.displayName ?? 'Member'} paid ${to?.displayName ?? 'Member'}'),
-                          subtitle: Text(
-                            DateFormat('dd MMM, hh:mm a').format(s.settledAt.toLocal()),
-                            style: const TextStyle(color: AppTheme.textMuted, fontSize: 12),
+                                  child: const Text('Settle'),
+                                ),
+                            ],
                           ),
-                          trailing: Text(
-                            formatInr(s.amount),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.positive,
-                            ),
+                        );
+                      }),
+                  ] else ...[
+                    if (_settlements.isEmpty)
+                      const EmptyStateView(
+                        icon: Icons.handshake_rounded,
+                        title: 'No Settlements Yet',
+                        subtitle: 'Recorded repayments appear here.',
+                      )
+                    else
+                      ..._settlements.map((s) {
+                        final from = _findMember(s.fromUserId);
+                        final to = _findMember(s.toUserId);
+                        return RuFiCard(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(14),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.check_circle_rounded, color: AppTheme.positive),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${from?.displayName ?? 'Member'} paid ${to?.displayName ?? 'Member'}',
+                                      style: const TextStyle(fontWeight: FontWeight.w700),
+                                    ),
+                                    Text(
+                                      DateFormat('dd MMM, hh:mm a').format(s.settledAt.toLocal()),
+                                      style: const TextStyle(color: AppTheme.textMuted, fontSize: 12),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Text(
+                                formatInr(s.amount),
+                                style: AppTheme.moneyBase.copyWith(color: AppTheme.positive, fontSize: 15),
+                              ),
+                            ],
                           ),
-                        ),
-                      );
-                    }),
+                        );
+                      }),
                   ],
                 ],
               ],

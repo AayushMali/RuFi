@@ -100,13 +100,23 @@ async fn regression_batch_1_financial_security_and_sms() {
     let (charlie_tok, charlie_id) = register_user(&app, "charlie").await;
     let (_outsider_tok, outsider_id) = register_user(&app, "outsider").await;
 
-    // ISSUE-012: Empty display_name rejected (400), valid update succeeds (200)
+    // ISSUE-012: Empty display_name or invalid accent_color rejected (400), valid update succeeds (200)
     let (st, _) = req_json(
         &app,
         Method::PATCH,
         "/api/v1/profile",
         Some(&alice_tok),
         Some(json!({ "display_name": "   " })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::BAD_REQUEST);
+
+    let (st, _) = req_json(
+        &app,
+        Method::PATCH,
+        "/api/v1/profile",
+        Some(&alice_tok),
+        Some(json!({ "accent_color": "not-a-hex" })),
     )
     .await;
     assert_eq!(st, StatusCode::BAD_REQUEST);
@@ -250,6 +260,30 @@ async fn regression_batch_1_financial_security_and_sms() {
     assert_eq!(st, StatusCode::OK);
     assert_eq!(confirmed["imported_count"], 1);
     assert!(confirmed["imported_transactions"][0]["occurred_at"].as_str().unwrap().starts_with("2026-11-01"));
+
+    // ISSUE-010 (SMS confirm): Cross-user category_id rejected in /sms/confirm
+    let (st, bad_sms_confirm) = req_json(
+        &app,
+        Method::POST,
+        "/api/v1/sms/confirm",
+        Some(&alice_tok),
+        Some(json!({
+            "items": [{
+                "index": 0,
+                "bank_account_id": acc1_id,
+                "category_id": bob_cat_id,
+                "amount": "99.00",
+                "direction": "debit",
+                "description": "Cross-user cat test",
+                "raw_sms_hash": format!("hash_{}", Uuid::new_v4()),
+                "raw_text": "Rs.99.00 debited"
+            }]
+        })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(bad_sms_confirm["imported_count"], 0);
+    assert_eq!(bad_sms_confirm["skipped_count"], 1);
 
     // Create Squad with Alice, Bob, Charlie
     let (st, grp) = req_json(

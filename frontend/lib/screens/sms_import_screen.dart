@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../providers/app_state.dart';
+import '../widgets/anime_avatar.dart';
+import '../widgets/rufi_widgets.dart';
 
 class SmsImportScreen extends StatefulWidget {
   const SmsImportScreen({super.key});
@@ -40,7 +42,6 @@ class _SmsImportScreenState extends State<SmsImportScreen> {
       final list = (res['candidates'] as List<dynamic>)
           .map((e) => ParsedSmsCandidate.fromJson(e))
           .toList();
-      // Default unmatched accounts to primary account if available
       final primaryId = state.accounts.isNotEmpty ? state.accounts.first.id : null;
       for (final c in list) {
         c.matchedAccountId ??= primaryId;
@@ -122,63 +123,103 @@ class _SmsImportScreenState extends State<SmsImportScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppStateProvider>();
+    final readyCount = _candidates.where((c) => !c.isDuplicate && c.status == 'parsed').length;
+    final dupCount = _candidates.where((c) => c.isDuplicate).length;
+    final reviewCount = _candidates.length - readyCount - dupCount;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Import Bank SMS'),
         actions: [
-          TextButton(
+          TextButton.icon(
             onPressed: () {
-              _smsController.text =
-                  'Your A/c XX1234 is debited by Rs.450.00 towards UPI payment to Rahul.\n'
-                  'Your A/c XX5678 is credited with Rs.5000.00 through NEFT.\n'
-                  'Your A/c XX1234 is debited by Rs.120.00 towards UPI payment.';
+              setState(() {
+                _smsController.text =
+                    'HDFC Bank: INR 1,250.50 debited from A/c XX1234 on 01-12-2026 14:30:00 to Zomato. UPI Ref No 635241897654. Avl Bal INR 18,749.50.\n'
+                    'Dear SBI User, your A/c XX5678 is credited by Rs.5,000.00 on 02/12/2026 by NEFT from ACME CORP. Ref: UTR99887766.\n'
+                    'Axis Bank: INR 799.00 debited from A/c XX9001 on 03-Dec-26. UPI:998811223344.';
+              });
             },
-            child: const Text('Load Sample'),
+            icon: const Icon(Icons.auto_fix_high_rounded, size: 16),
+            label: const Text('Sample'),
           ),
         ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text(
-            'Paste one or multiple bank SMS messages below. RuFi parses each message independently and lets you review before saving.',
-            style: TextStyle(color: AppTheme.textMuted, fontSize: 13),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _smsController,
-            maxLines: 6,
-            decoration: const InputDecoration(
-              hintText: 'Paste bank SMS alerts here...',
+          RuFiCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Paste Bank SMS Alerts',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'RuFi parses each alert independently, preserves the SMS date, and flags duplicates before saving.',
+                  style: TextStyle(color: AppTheme.textMuted, fontSize: 12),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _smsController,
+                  maxLines: 5,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    hintText: 'Paste one or multiple bank SMS alerts here...',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '${_smsController.text.length} chars',
+                      style: const TextStyle(color: AppTheme.textMuted, fontSize: 11),
+                    ),
+                    FilledButton.icon(
+                      onPressed: _parsing ? null : _parseSms,
+                      icon: const Icon(Icons.document_scanner_rounded, size: 18),
+                      label: Text(_parsing ? 'Parsing...' : 'Parse Messages'),
+                    ),
+                  ],
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: _parsing ? null : _parseSms,
-            icon: const Icon(Icons.document_scanner_rounded),
-            label: Text(_parsing ? 'Parsing...' : 'Parse Messages'),
           ),
           if (_statusMessage != null) ...[
             const SizedBox(height: 12),
-            Text(
-              _statusMessage!,
-              style: const TextStyle(color: AppTheme.warning, fontSize: 13),
+            RuFiCard(
+              accentBorder: AppTheme.warning,
+              padding: const EdgeInsets.all(12),
+              child: Text(_statusMessage!, style: const TextStyle(color: AppTheme.warning, fontSize: 13)),
             ),
           ],
           if (_candidates.isNotEmpty) ...[
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Review Extracted (${_candidates.length})',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                ),
-                FilledButton(
-                  onPressed: _importing ? null : _confirmImport,
-                  child: Text(_importing ? 'Saving...' : 'Confirm Import'),
-                ),
-              ],
+            const SizedBox(height: 18),
+            RuFiCard(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        StatusPill(label: '$readyCount READY', color: AppTheme.positive),
+                        StatusPill(label: '$dupCount DUPLICATES', color: AppTheme.warning),
+                        StatusPill(label: '$reviewCount REVIEW', color: const Color(0xFF22D3EE)),
+                      ],
+                    ),
+                  ),
+                  FilledButton(
+                    onPressed: _importing ? null : _confirmImport,
+                    child: Text(_importing ? 'Saving...' : 'Confirm Import'),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 12),
             ..._candidates.map((c) => _CandidateCard(
@@ -194,7 +235,7 @@ class _SmsImportScreenState extends State<SmsImportScreen> {
   }
 }
 
-class _CandidateCard extends StatelessWidget {
+class _CandidateCard extends StatefulWidget {
   final ParsedSmsCandidate candidate;
   final List<BankAccount> accounts;
   final List<CategoryModel> categories;
@@ -208,91 +249,115 @@ class _CandidateCard extends StatelessWidget {
   });
 
   @override
+  State<_CandidateCard> createState() => _CandidateCardState();
+}
+
+class _CandidateCardState extends State<_CandidateCard> {
+  bool _expanded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _expanded = widget.candidate.status != 'parsed' || widget.candidate.isDuplicate;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final badgeColor = candidate.isDuplicate
+    final c = widget.candidate;
+    final badgeColor = c.isDuplicate
         ? AppTheme.warning
-        : candidate.status == 'parsed'
+        : c.status == 'parsed'
             ? AppTheme.positive
-            : candidate.status == 'partial'
+            : c.status == 'partial'
                 ? AppTheme.warning
                 : AppTheme.negative;
 
-    return Card(
+    final matchedAccount = widget.accounts.where((a) => a.id == c.matchedAccountId).firstOrNull;
+
+    return RuFiCard(
       margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Checkbox(
-                  value: candidate.includeInImport,
-                  onChanged: (v) {
-                    candidate.includeInImport = v ?? false;
-                    onChanged();
-                  },
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Checkbox(
+                value: c.includeInImport,
+                onChanged: (v) {
+                  c.includeInImport = v ?? false;
+                  widget.onChanged();
+                },
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      c.description,
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                    ),
+                    Text(
+                      '${c.amount != null ? formatInr(c.amount!) : '?'} • ${c.occurredAt != null ? DateFormat('dd MMM yy').format(c.occurredAt!.toLocal()) : 'Today'}',
+                      style: const TextStyle(color: AppTheme.textMuted, fontSize: 12),
+                    ),
+                  ],
                 ),
-                Expanded(
-                  child: Text(
-                    candidate.rawText,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: badgeColor.withOpacity(0.18),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    candidate.isDuplicate ? 'DUPLICATE' : candidate.status.toUpperCase(),
-                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: badgeColor),
-                  ),
-                ),
-              ],
+              ),
+              StatusPill(
+                label: c.isDuplicate ? 'DUPLICATE' : c.status.toUpperCase(),
+                color: badgeColor,
+              ),
+              IconButton(
+                onPressed: () => setState(() => _expanded = !_expanded),
+                icon: Icon(_expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded),
+              ),
+            ],
+          ),
+          if (c.availableBalance != null && matchedAccount != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              'SMS Avl Bal: ${formatInr(c.availableBalance!)} (App Bal: ${formatInr(matchedAccount.currentBalance)})',
+              style: const TextStyle(color: Color(0xFF22D3EE), fontSize: 11),
             ),
-            if (candidate.duplicateReason != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Text(
-                  candidate.duplicateReason!,
-                  style: const TextStyle(color: AppTheme.warning, fontSize: 12),
-                ),
-              ),
-            if (candidate.warnings.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  candidate.warnings.join(' • '),
-                  style: const TextStyle(color: AppTheme.warning, fontSize: 11),
-                ),
-              ),
-            const SizedBox(height: 6),
+          ],
+          if (_expanded) ...[
+            const Divider(height: 18),
+            Text(
+              c.rawText,
+              style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
+            ),
+            if (c.duplicateReason != null) ...[
+              const SizedBox(height: 6),
+              Text(c.duplicateReason!, style: const TextStyle(color: AppTheme.warning, fontSize: 12)),
+            ],
+            if (c.warnings.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(c.warnings.join(' • '), style: const TextStyle(color: AppTheme.warning, fontSize: 11)),
+            ],
+            const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
                   child: TextFormField(
-                    initialValue: candidate.amount?.toStringAsFixed(2) ?? '',
+                    initialValue: c.amount?.toStringAsFixed(2) ?? '',
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: const InputDecoration(labelText: 'Amount (₹)'),
-                    onChanged: (v) => candidate.amount = double.tryParse(v),
+                    onChanged: (v) => c.amount = double.tryParse(v),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: DropdownButtonFormField<String>(
-                    value: candidate.direction,
+                    initialValue: c.direction,
                     decoration: const InputDecoration(labelText: 'Type'),
                     items: const [
                       DropdownMenuItem(value: 'debit', child: Text('Debit')),
                       DropdownMenuItem(value: 'credit', child: Text('Credit')),
                     ],
                     onChanged: (v) {
-                      candidate.direction = v;
-                      onChanged();
+                      c.direction = v;
+                      widget.onChanged();
                     },
                   ),
                 ),
@@ -303,36 +368,36 @@ class _CandidateCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: DropdownButtonFormField<String>(
-                    value: accounts.any((a) => a.id == candidate.matchedAccountId)
-                        ? candidate.matchedAccountId
+                    initialValue: widget.accounts.any((a) => a.id == c.matchedAccountId)
+                        ? c.matchedAccountId
                         : null,
-                    decoration: const InputDecoration(labelText: 'Bank Account'),
-                    items: accounts
+                    decoration: const InputDecoration(labelText: 'Account'),
+                    items: widget.accounts
                         .map((a) => DropdownMenuItem(
                               value: a.id,
                               child: Text('${a.bankName} (${a.maskedAccount})'),
                             ))
                         .toList(),
                     onChanged: (v) {
-                      candidate.matchedAccountId = v;
-                      onChanged();
+                      c.matchedAccountId = v;
+                      widget.onChanged();
                     },
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: DropdownButtonFormField<String>(
-                    value: candidate.selectedCategoryId,
+                    initialValue: c.selectedCategoryId,
                     decoration: const InputDecoration(labelText: 'Category'),
-                    items: categories
+                    items: widget.categories
                         .map((cat) => DropdownMenuItem(
                               value: cat.id,
                               child: Text('${cat.name} (${cat.bucket})'),
                             ))
                         .toList(),
                     onChanged: (v) {
-                      candidate.selectedCategoryId = v;
-                      onChanged();
+                      c.selectedCategoryId = v;
+                      widget.onChanged();
                     },
                   ),
                 ),
@@ -343,15 +408,15 @@ class _CandidateCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: TextFormField(
-                    initialValue: candidate.description,
+                    initialValue: c.description,
                     decoration: const InputDecoration(labelText: 'Description'),
-                    onChanged: (v) => candidate.description = v,
+                    onChanged: (v) => c.description = v,
                   ),
                 ),
                 const SizedBox(width: 8),
                 OutlinedButton.icon(
                   onPressed: () async {
-                    final initial = candidate.occurredAt?.toLocal() ?? DateTime.now();
+                    final initial = c.occurredAt?.toLocal() ?? DateTime.now();
                     final picked = await showDatePicker(
                       context: context,
                       initialDate: initial,
@@ -359,27 +424,27 @@ class _CandidateCard extends StatelessWidget {
                       lastDate: DateTime(2030),
                     );
                     if (picked != null) {
-                      candidate.occurredAt = DateTime(
+                      c.occurredAt = DateTime(
                         picked.year,
                         picked.month,
                         picked.day,
                         initial.hour,
                         initial.minute,
                       ).toUtc();
-                      onChanged();
+                      widget.onChanged();
                     }
                   },
                   icon: const Icon(Icons.calendar_today_rounded, size: 16),
                   label: Text(
-                    candidate.occurredAt != null
-                        ? DateFormat('dd MMM yy').format(candidate.occurredAt!.toLocal())
-                        : (candidate.transactionDate ?? 'Today'),
+                    c.occurredAt != null
+                        ? DateFormat('dd MMM yy').format(c.occurredAt!.toLocal())
+                        : (c.transactionDate ?? 'Today'),
                   ),
                 ),
               ],
             ),
           ],
-        ),
+        ],
       ),
     );
   }

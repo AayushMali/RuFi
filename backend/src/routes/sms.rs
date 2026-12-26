@@ -232,6 +232,25 @@ pub async fn confirm_sms_import(
             continue;
         }
 
+        if let Some(cat_id) = item.category_id {
+            let cat_ok: bool = sqlx::query_scalar(
+                "SELECT EXISTS(SELECT 1 FROM categories WHERE id = $1 AND user_id = $2)",
+            )
+            .bind(cat_id)
+            .bind(auth.user_id)
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap_or(false);
+
+            if !cat_ok {
+                failed_items.push(FailedImportItem {
+                    index: item.index,
+                    reason: "Selected category does not exist".to_string(),
+                });
+                continue;
+            }
+        }
+
         let resolved_occurred_at = item
             .occurred_at
             .or_else(|| parse_single_sms(item.index, &item.raw_text).occurred_at)

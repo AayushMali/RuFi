@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../core/theme.dart';
 import '../providers/app_state.dart';
 import '../widgets/anime_avatar.dart';
+import '../widgets/rufi_widgets.dart';
 import 'budgets_screen.dart';
 import 'home_screen.dart';
 import 'profile_screen.dart';
@@ -30,56 +31,55 @@ class _AppShellState extends State<AppShell> {
   ];
 
   void _openQuickAddSheet(BuildContext context) {
-    showModalBottomSheet(
+    showRuFiSheet(
       context: context,
-      backgroundColor: AppTheme.panelDark,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Quick Action',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 14),
-            ListTile(
-              leading: const Icon(Icons.sms_rounded),
-              title: const Text('Import Bank SMS Batch'),
-              subtitle: const Text('Paste one or multiple bank alerts'),
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const SmsImportScreen()),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.add_card_rounded),
-              title: const Text('Log Manual Transaction'),
-              subtitle: const Text('Debit or credit on any bank account'),
-              onTap: () {
-                Navigator.pop(context);
-                setState(() => _selectedIndex = 1);
-                TransactionsScreen.showAddTransactionDialog(context);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.group_add_rounded),
-              title: const Text('Split Squad Expense'),
-              subtitle: const Text('Jump to Squad to log a shared bill'),
-              onTap: () {
-                Navigator.pop(context);
-                setState(() => _selectedIndex = 2);
-              },
-            ),
-          ],
-        ),
+      title: 'Quick Action',
+      subtitle: 'Log activity or import bank SMS alerts',
+      builder: (ctx) => Column(
+        children: [
+          _QuickSheetTile(
+            icon: Icons.sms_rounded,
+            color: const Color(0xFF22D3EE),
+            title: 'Import Bank SMS Batch',
+            subtitle: 'Paste one or multiple bank alerts for review',
+            onTap: () {
+              Navigator.pop(ctx);
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const SmsImportScreen()));
+            },
+          ),
+          _QuickSheetTile(
+            icon: Icons.add_card_rounded,
+            color: Theme.of(context).colorScheme.primary,
+            title: 'Log Manual Transaction',
+            subtitle: 'Record a debit or credit on any account',
+            onTap: () {
+              Navigator.pop(ctx);
+              setState(() => _selectedIndex = 1);
+              TransactionsScreen.showAddTransactionSheet(context);
+            },
+          ),
+          _QuickSheetTile(
+            icon: Icons.swap_horiz_rounded,
+            color: AppTheme.positive,
+            title: 'Self Transfer',
+            subtitle: 'Atomically move funds between your accounts',
+            onTap: () {
+              Navigator.pop(ctx);
+              setState(() => _selectedIndex = 1);
+              TransactionsScreen.showTransferSheet(context);
+            },
+          ),
+          _QuickSheetTile(
+            icon: Icons.group_add_rounded,
+            color: AppTheme.warning,
+            title: 'Split Squad Bill',
+            subtitle: 'Open Squad Ledger to split an expense',
+            onTap: () {
+              Navigator.pop(ctx);
+              setState(() => _selectedIndex = 2);
+            },
+          ),
+        ],
       ),
     );
   }
@@ -88,6 +88,10 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     final state = context.watch<AppStateProvider>();
     final isDesktop = MediaQuery.of(context).size.width >= 840;
+    final theme = state.activeTheme;
+    final gradStart = AppTheme.hexToColor(theme?.bannerGradientStart ?? '#31105E');
+    final gradEnd = AppTheme.hexToColor(theme?.bannerGradientEnd ?? '#0E7490');
+
     final pages = [
       HomeScreen(onNavigateTab: (i) => setState(() => _selectedIndex = i)),
       const TransactionsScreen(),
@@ -101,16 +105,20 @@ class _AppShellState extends State<AppShell> {
         body: Row(
           children: [
             Container(
-              width: 240,
-              decoration: const BoxDecoration(
-                color: AppTheme.panelDark,
-                border: Border(right: BorderSide(color: AppTheme.borderSubtle)),
+              width: 256,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface,
+                border: Border(right: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
               ),
               child: Column(
                 children: [
-                  const SizedBox(height: 20),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                  Container(
+                    margin: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: [gradStart, gradEnd]),
+                      borderRadius: BorderRadius.circular(18),
+                    ),
                     child: Row(
                       children: [
                         AnimeAvatar(
@@ -129,48 +137,51 @@ class _AppShellState extends State<AppShell> {
                                 state.user?.displayName ?? '',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontWeight: FontWeight.w700),
+                                style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white),
                               ),
-                              Text(
-                                '@${state.user?.username ?? ''}',
-                                style: const TextStyle(
-                                  color: AppTheme.textMuted,
-                                  fontSize: 12,
-                                ),
-                              ),
+                              const SizedBox(height: 2),
+                              StatusPill(label: theme?.badgeLabel ?? 'SHINOBI', color: Colors.white),
                             ],
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 18),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
                     child: FilledButton.icon(
                       onPressed: () => _openQuickAddSheet(context),
                       icon: const Icon(Icons.add_rounded),
-                      label: const Text('Quick Add'),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(44),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
+                      label: const Text('Quick Action'),
+                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
                     ),
                   ),
                   const SizedBox(height: 12),
                   Expanded(
                     child: ListView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
                       itemCount: _destinations.length,
                       itemBuilder: (context, idx) {
                         final item = _destinations[idx];
                         final selected = idx == _selectedIndex;
-                        return ListTile(
-                          selected: selected,
-                          selectedTileColor: state.activeAccentColor.withOpacity(0.14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          leading: Icon(item.icon),
-                          title: Text(item.label),
-                          onTap: () => setState(() => _selectedIndex = idx),
+                        final primary = Theme.of(context).colorScheme.primary;
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 4),
+                          decoration: BoxDecoration(
+                            color: selected ? primary.withValues(alpha: 0.16) : Colors.transparent,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: ListTile(
+                            leading: Icon(item.icon, color: selected ? primary : AppTheme.textMuted),
+                            title: Text(
+                              item.label,
+                              style: TextStyle(
+                                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                                color: selected ? Colors.white : AppTheme.textMuted,
+                              ),
+                            ),
+                            onTap: () => setState(() => _selectedIndex = idx),
+                          ),
                         );
                       },
                     ),
@@ -188,8 +199,10 @@ class _AppShellState extends State<AppShell> {
       body: pages[_selectedIndex],
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openQuickAddSheet(context),
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Colors.white,
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Quick Add'),
+        label: const Text('Quick Add', style: TextStyle(fontWeight: FontWeight.w700)),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
@@ -197,6 +210,54 @@ class _AppShellState extends State<AppShell> {
         destinations: _destinations
             .map((d) => NavigationDestination(icon: Icon(d.icon), label: d.label))
             .toList(),
+      ),
+    );
+  }
+}
+
+class _QuickSheetTile extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _QuickSheetTile({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return RuFiCard(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      onTap: onTap,
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(icon, color: color),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                Text(subtitle, style: const TextStyle(color: AppTheme.textMuted, fontSize: 12)),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted),
+        ],
       ),
     );
   }

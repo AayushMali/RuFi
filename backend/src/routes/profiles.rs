@@ -68,6 +68,18 @@ pub async fn update_profile(
         None => None,
     };
 
+    if let Some(ref accent) = req.accent_color {
+        let trimmed = accent.trim();
+        let valid_hex = (trimmed.len() == 7 || trimmed.len() == 9)
+            && trimmed.starts_with('#')
+            && trimmed[1..].chars().all(|c| c.is_ascii_hexdigit());
+        if !valid_hex {
+            return Err(AppError::BadRequest(
+                "accent_color must be a valid hex color like #7C3AED".to_string(),
+            ));
+        }
+    }
+
     if let Some(ref theme_id) = req.theme_id {
         let exists: bool =
             sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM anime_themes WHERE id = $1)")

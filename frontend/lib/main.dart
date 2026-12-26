@@ -24,7 +24,7 @@ class RuFiApp extends StatelessWidget {
     return MaterialApp(
       title: 'RuFi',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.buildDarkTheme(state.activeAccentColor),
+      theme: AppTheme.buildDarkTheme(state.activeTheme, state.activeAccentColor),
       home: state.initializing
           ? const Scaffold(
               body: Center(child: CircularProgressIndicator()),

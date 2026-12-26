@@ -47,7 +47,7 @@ class AnimeAvatar extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: LinearGradient(
-          colors: [accent, accent.withOpacity(0.45)],
+          colors: [accent, accent.withValues(alpha: 0.45)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),

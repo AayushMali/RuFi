@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../core/theme.dart';
 import '../providers/app_state.dart';
+import '../widgets/rufi_widgets.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -51,45 +53,60 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppStateProvider>();
+    final selectedTheme = state.themes.where((t) => t.id == _selectedThemeId).firstOrNull;
+    final gradStart = AppTheme.hexToColor(selectedTheme?.bannerGradientStart ?? '#31105E');
+    final gradEnd = AppTheme.hexToColor(selectedTheme?.bannerGradientEnd ?? '#0E7490');
+
     return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              gradStart.withValues(alpha: 0.35),
+              AppTheme.bgDark,
+              gradEnd.withValues(alpha: 0.25),
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: RuFiCard(
+                padding: const EdgeInsets.all(26),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.all(10),
+                          padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: state.activeAccentColor.withOpacity(0.18),
-                            borderRadius: BorderRadius.circular(14),
+                            gradient: LinearGradient(colors: [gradStart, gradEnd]),
+                            borderRadius: BorderRadius.circular(16),
                           ),
-                          child: Icon(Icons.auto_awesome, color: state.activeAccentColor),
+                          child: const Icon(Icons.auto_awesome, color: Colors.white, size: 24),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 14),
                         const Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               'RuFi',
-                              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.5),
                             ),
                             Text(
-                              'Anime Finance & Squad Ledger',
+                              'Rusty Finance • Anime Squad Ledger',
                               style: TextStyle(color: AppTheme.textMuted, fontSize: 12),
                             ),
                           ],
                         ),
                       ],
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 22),
                     SegmentedButton<bool>(
                       segments: const [
                         ButtonSegment(value: false, label: Text('Sign In')),
@@ -105,7 +122,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     TextField(
                       controller: _emailCtrl,
                       keyboardType: TextInputType.emailAddress,
-                      decoration: const InputDecoration(labelText: 'Email'),
+                      decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.email_outlined)),
                     ),
                     if (isRegister) ...[
                       const SizedBox(height: 12),
@@ -113,70 +130,111 @@ class _AuthScreenState extends State<AuthScreen> {
                         controller: _usernameCtrl,
                         decoration: const InputDecoration(
                           labelText: 'Username (e.g. cyber_renji)',
+                          prefixIcon: Icon(Icons.alternate_email),
                         ),
                       ),
                       const SizedBox(height: 12),
                       TextField(
                         controller: _displayCtrl,
-                        decoration: const InputDecoration(labelText: 'Display Name'),
+                        decoration: const InputDecoration(
+                          labelText: 'Display Name',
+                          prefixIcon: Icon(Icons.badge_outlined),
+                        ),
                       ),
                     ],
                     const SizedBox(height: 12),
                     TextField(
                       controller: _passwordCtrl,
                       obscureText: true,
-                      decoration: const InputDecoration(labelText: 'Password (min 8 chars)'),
+                      decoration: const InputDecoration(
+                        labelText: 'Password (min 8 chars)',
+                        prefixIcon: Icon(Icons.lock_outline),
+                      ),
                     ),
                     if (isRegister && state.themes.isNotEmpty) ...[
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 18),
                       const Text(
-                        'Pick Your Anime Theme',
-                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                        'Choose Your Anime Persona Theme',
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                       ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: state.themes.map((t) {
-                          final selected = t.id == _selectedThemeId;
-                          final color = AppTheme.hexToColor(t.primaryColor);
-                          return ChoiceChip(
-                            label: Text(t.name),
-                            selected: selected,
-                            selectedColor: color.withOpacity(0.28),
-                            side: BorderSide(color: selected ? color : AppTheme.borderSubtle),
-                            onSelected: (_) => setState(() => _selectedThemeId = t.id),
-                          );
-                        }).toList(),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        height: 92,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: state.themes.length,
+                          itemBuilder: (_, idx) {
+                            final t = state.themes[idx];
+                            final selected = t.id == _selectedThemeId;
+                            final s = AppTheme.hexToColor(t.bannerGradientStart);
+                            final e = AppTheme.hexToColor(t.bannerGradientEnd);
+                            return GestureDetector(
+                              onTap: () => setState(() => _selectedThemeId = t.id),
+                              child: Container(
+                                width: 148,
+                                margin: const EdgeInsets.only(right: 10),
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(colors: [s, e]),
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: selected ? Colors.white : Colors.white.withValues(alpha: 0.14),
+                                    width: selected ? 2 : 1,
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    StatusPill(label: t.badgeLabel, color: Colors.white),
+                                    Text(
+                                      t.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 13,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                       ),
                     ],
                     if (_error != null) ...[
                       const SizedBox(height: 12),
-                      Text(
-                        _error!,
-                        style: const TextStyle(color: AppTheme.negative, fontSize: 13),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppTheme.negative.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          _error!,
+                          style: const TextStyle(color: AppTheme.negative, fontSize: 13),
+                        ),
                       ),
                     ],
                     const SizedBox(height: 20),
                     FilledButton(
                       onPressed: state.loading ? null : _submit,
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 15),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
                       child: state.loading
                           ? const SizedBox(
                               height: 18,
                               width: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                             )
                           : Text(isRegister ? 'Join Squad' : 'Enter Dashboard'),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     TextButton(
-                      onPressed: () => _showServerDialog(context, state),
+                      onPressed: () => _showServerSheet(context, state),
                       child: Text(
-                        'Backend URL: ${state.api.baseUrl}',
+                        'API: ${state.api.baseUrl}',
                         style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
                       ),
                     ),
@@ -190,21 +248,23 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 
-  void _showServerDialog(BuildContext context, AppStateProvider state) {
+  void _showServerSheet(BuildContext context, AppStateProvider state) {
     final ctrl = TextEditingController(text: state.api.baseUrl);
-    showDialog(
+    showRuFiSheet(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Backend API URL'),
-        content: TextField(controller: ctrl),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      title: 'Backend API URL',
+      subtitle: 'Point to your local or LAN RuFi Rust server',
+      builder: (ctx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(controller: ctrl, decoration: const InputDecoration(labelText: 'Base URL')),
+          const SizedBox(height: 16),
           FilledButton(
             onPressed: () {
               state.setBaseUrl(ctrl.text);
-              Navigator.pop(context);
+              Navigator.pop(ctx);
             },
-            child: const Text('Save'),
+            child: const Text('Save Endpoint'),
           ),
         ],
       ),
