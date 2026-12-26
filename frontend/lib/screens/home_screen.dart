@@ -183,7 +183,7 @@ class _TopHeroStrip extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             const Text('CASHFLOW SPARKLINE', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8)),
-            StatusPill(label: '${state.transactions.length} TXNS', color: spec.secondary),
+            StatusPill(label: '${state.transactions.length} TXNS', neutral: true),
           ],
         ),
         const SizedBox(height: 10),
@@ -571,7 +571,6 @@ class _SquadStandingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
     return RuFiCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -580,7 +579,7 @@ class _SquadStandingCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text('Squads', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-              StatusPill(label: '${state.groups.length} ACTIVE', color: primary),
+              StatusPill(label: '${state.groups.length} ACTIVE', neutral: true),
             ],
           ),
           const SizedBox(height: 12),

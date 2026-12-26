@@ -536,28 +536,38 @@ class _SquadScreenState extends State<SquadScreen> {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        title: const Text('Squad Ledger'),
-        actions: [
-          IconButton(
-            tooltip: 'Create Squad',
-            onPressed: _createGroupSheet,
-            icon: const Icon(Icons.group_add_rounded),
-          ),
-        ],
-      ),
-      body: state.groups.isEmpty
-          ? EmptyStateView(
-              icon: Icons.groups_rounded,
-              title: 'No Squads Yet',
-              subtitle: 'Create a private group or load the 8-friend demo squad from Home.',
-              actionLabel: 'Create Squad',
-              onAction: _createGroupSheet,
-            )
-          : RuFiPageContainer(
-              maxWidth: 1100,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
+      body: SafeArea(
+        child: RuFiPageContainer(
+          maxWidth: 1100,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Squad Ledger',
+                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+                    ),
+                    FilledButton(
+                      onPressed: _createGroupSheet,
+                      child: const Text('+ New Squad'),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: state.groups.isEmpty
+                    ? EmptyStateView(
+                        icon: Icons.groups_rounded,
+                        title: 'No Squads Yet',
+                        subtitle: 'Create a private group or load the 8-friend demo squad from Home.',
+                        actionLabel: 'Create Squad',
+                        onAction: _createGroupSheet,
+                      )
+                    : ListView(
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
               children: [
                 SizedBox(
                   height: 44,
@@ -820,6 +830,10 @@ class _SquadScreenState extends State<SquadScreen> {
               ],
             ),
           ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

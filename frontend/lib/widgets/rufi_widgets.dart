@@ -199,25 +199,34 @@ class _HudCornersPainter extends CustomPainter {
 class StatusPill extends StatelessWidget {
   final String label;
   final Color color;
+  final bool neutral;
 
-  const StatusPill({super.key, required this.label, required this.color});
+  const StatusPill({
+    super.key,
+    required this.label,
+    this.color = AppTheme.textMuted,
+    this.neutral = false,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final bg = neutral ? Colors.white.withValues(alpha: 0.06) : color.withValues(alpha: 0.16);
+    final border = neutral ? Colors.white.withValues(alpha: 0.12) : color.withValues(alpha: 0.35);
+    final fg = neutral ? AppTheme.textMuted : color;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.16),
+        color: bg,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.38)),
+        border: Border.all(color: border),
       ),
       child: Text(
         label,
         style: TextStyle(
-          color: color,
+          color: fg,
           fontSize: 10,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.6,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.5,
         ),
       ),
     );

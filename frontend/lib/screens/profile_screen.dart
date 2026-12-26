@@ -270,32 +270,34 @@ class ProfileScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        title: const Text('Profile & Accounts'),
-        actions: [
-          IconButton(
-            tooltip: 'Logout',
-            onPressed: state.logout,
-            icon: const Icon(Icons.logout_rounded),
-          ),
-        ],
-      ),
-      body: RuFiPageContainer(
-        maxWidth: 1100,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
-        children: [
-          // Discord-style 16:9 Banner + Overlapping Avatar Card
-          RuFiCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Stack(
-                  clipBehavior: Clip.none,
+      body: SafeArea(
+        child: RuFiPageContainer(
+          maxWidth: 1100,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 100),
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Profile & Accounts',
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+                  ),
+                  OutlinedButton(
+                    onPressed: state.logout,
+                    child: const Text('Logout'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              // Compact Discord-style Banner + Inline Avatar Row
+              RuFiCard(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
-                      height: 128,
+                      height: 108,
                       decoration: BoxDecoration(
                         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
                         gradient: LinearGradient(colors: [gradStart, gradEnd]),
@@ -307,80 +309,84 @@ class ProfileScreen extends StatelessWidget {
                         alignment: Alignment.topRight,
                         child: Padding(
                           padding: const EdgeInsets.all(10),
-                          child: IconButton.filledTonal(
+                          child: IconButton(
                             onPressed: () => _pickAndUploadImage(context, state, 'banner'),
-                            icon: const Icon(Icons.photo_camera_rounded, size: 18),
+                            style: IconButton.styleFrom(
+                              backgroundColor: Colors.black.withValues(alpha: 0.48),
+                              foregroundColor: Colors.white,
+                            ),
+                            icon: const Icon(Icons.photo_camera_rounded, size: 17),
                             tooltip: 'Upload Banner',
                           ),
                         ),
                       ),
                     ),
-                    Positioned(
-                      left: 18,
-                      bottom: -32,
-                      child: GestureDetector(
-                        onTap: () => _pickAndUploadImage(context, state, 'avatar'),
-                        child: AnimeAvatar(
-                          displayName: user?.displayName ?? '',
-                          avatarUrl: user?.avatarUrl,
-                          accentHex: user?.accentColor ?? '#7C3AED',
-                          radius: 34,
-                          serverOrigin: state.api.serverOrigin,
-                        ),
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        children: [
+                          GestureDetector(
+                            onTap: () => _pickAndUploadImage(context, state, 'avatar'),
+                            child: AnimeAvatar(
+                              displayName: user?.displayName ?? '',
+                              avatarUrl: user?.avatarUrl,
+                              accentHex: user?.accentColor ?? '#7C3AED',
+                              radius: 28,
+                              serverOrigin: state.api.serverOrigin,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        user?.displayName ?? '',
+                                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    StatusPill(
+                                      label: theme?.badgeLabel ?? 'SHINOBI',
+                                      neutral: true,
+                                    ),
+                                  ],
+                                ),
+                                Text(
+                                  '@${user?.username ?? ''} • ${theme?.name ?? ''}',
+                                  style: const TextStyle(color: AppTheme.textMuted, fontSize: 12),
+                                ),
+                                if (user != null && user.bio.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(user.bio, style: const TextStyle(fontSize: 12, color: AppTheme.textMuted)),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              OutlinedButton(
+                                onPressed: () => _editProfileSheet(context, state),
+                                child: const Text('Edit Profile'),
+                              ),
+                              OutlinedButton(
+                                onPressed: () => _pickAndUploadImage(context, state, 'avatar'),
+                                child: const Text('Avatar'),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 42, 18, 18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              user?.displayName ?? '',
-                              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-                            ),
-                          ),
-                          StatusPill(
-                            label: theme?.badgeLabel ?? 'SHINOBI',
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                        ],
-                      ),
-                      Text(
-                        '@${user?.username ?? ''} • ${theme?.name ?? ''}',
-                        style: const TextStyle(color: AppTheme.textMuted, fontSize: 13),
-                      ),
-                      if (user != null && user.bio.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Text(user.bio, style: const TextStyle(fontSize: 13)),
-                      ],
-                      const SizedBox(height: 14),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          FilledButton.icon(
-                            onPressed: () => _editProfileSheet(context, state),
-                            icon: const Icon(Icons.edit_rounded, size: 16),
-                            label: const Text('Edit Profile'),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: () => _pickAndUploadImage(context, state, 'avatar'),
-                            icon: const Icon(Icons.face_rounded, size: 16),
-                            label: const Text('Avatar'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+              ),
 
           const SizedBox(height: 20),
           const Text('Anime Theme Gallery', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
@@ -457,13 +463,15 @@ class ProfileScreen extends StatelessWidget {
                             Text('${a.bankName} — ${a.nickname}', style: const TextStyle(fontWeight: FontWeight.w700)),
                             if (a.isPrimary) ...[
                               const SizedBox(width: 6),
-                              const StatusPill(label: 'PRIMARY', color: AppTheme.warning),
+                              const StatusPill(label: 'PRIMARY', neutral: true),
                             ],
                           ],
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${a.accountType} • ${a.maskedAccount}',
+                          a.maskedAccount.trim().isEmpty
+                              ? a.accountType
+                              : '${a.accountType} • ${a.maskedAccount}',
                           style: const TextStyle(color: AppTheme.textMuted, fontSize: 12),
                         ),
                       ],
@@ -499,6 +507,7 @@ class ProfileScreen extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
       ),
     );

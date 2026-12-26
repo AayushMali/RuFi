@@ -504,42 +504,57 @@ class BudgetsScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        title: const Text('Budgets & Rules'),
-        actions: [
-          IconButton(
-            tooltip: 'Add Category',
-            onPressed: () => _createCategorySheet(context, state),
-            icon: const Icon(Icons.label_outline_rounded),
-          ),
-          IconButton(
-            tooltip: 'Create Custom Rule',
-            onPressed: () => _ruleSheet(context, state),
-            icon: const Icon(Icons.add_chart_rounded),
-          ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
-        child: RuFiPageContainer(
-          maxWidth: 1100,
-          child: isWide
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 100),
+          child: RuFiPageContainer(
+            maxWidth: 1100,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Expanded(flex: 5, child: leftPane),
-                    const SizedBox(width: 20),
-                    Expanded(flex: 7, child: rightPane),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    leftPane,
-                    const SizedBox(height: 18),
-                    rightPane,
+                    const Text(
+                      'Budgets & Rules',
+                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+                    ),
+                    Row(
+                      children: [
+                        OutlinedButton(
+                          onPressed: () => _createCategorySheet(context, state),
+                          child: const Text('+ Category'),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton(
+                          onPressed: () => _ruleSheet(context, state),
+                          child: const Text('+ Rule'),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
+                const SizedBox(height: 14),
+                isWide
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 5, child: leftPane),
+                          const SizedBox(width: 20),
+                          Expanded(flex: 7, child: rightPane),
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          leftPane,
+                          const SizedBox(height: 18),
+                          rightPane,
+                        ],
+                      ),
+              ],
+            ),
+          ),
         ),
       ),
     );

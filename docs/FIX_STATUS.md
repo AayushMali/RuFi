@@ -41,6 +41,14 @@ Source Report: [Tester/TESTER_REPORT.md](file:///Users/aayushmali/Developer/Proj
 | Missing `try/catch` error handling in sheets | Confirmed | Implemented — Pending TESTER Verification | Added `try/catch` + user feedback in `squad_screen.dart` (`_loadGroup`, `_createGroupSheet`, `_addMemberSheet` + `onSubmitted` search), `profile_screen.dart` (`_pickAndUploadImage`, `_reconcileSheet`), and `budgets_screen.dart` (`_changeMonth`). |
 | Lint fixes & smooth theme transitions | Confirmed | Implemented — Pending TESTER Verification | Fixed `use_build_context_synchronously` (`transactions_screen.dart`), `prefer_const_constructors` (`home_screen.dart`), and added `AnimatedTheme` (`main.dart`) + `AnimatedContainer` (`RuFiAmbientBackground`). |
 
+## Batch-6 UI Craft & Layout Discipline (Implemented — Pending TESTER Verification)
+
+| Item | Classification | Status | Implementation & Test Evidence |
+|---|---|---|---|
+| Grid Alignment (Header inside `RuFiPageContainer`) | Confirmed | Implemented — Pending TESTER Verification | Moved page headers & actions inside `RuFiPageContainer` on `profile_screen.dart`, `budgets_screen.dart`, `squad_screen.dart`, and `transactions_screen.dart` so left/right edges align cleanly with body cards. |
+| Compact Profile Card (Kill Floating Void) | Confirmed | Implemented — Pending TESTER Verification | Tightened banner to `108px`, placed `AnimeAvatar` inline with name/bio/actions, styled banner camera button as dark translucent glass (`black @ 48%`), and fixed empty `maskedAccount` trailing bullet dot. |
+| Monochrome Pill Hierarchy & Calm Command Bar | Confirmed | Implemented — Pending TESTER Verification | Added `neutral: true` monochrome styling to `StatusPill` (`2026-12`, `PRIMARY`, theme badges, `TXNS`, `ACTIVE`), reserved bright accent for primary CTAs, and tightened Top Glass Command Bar to `58px` height + `1px` border. |
+
 ## Latest Verification Run
 - `cargo test` (unit): **7 passed; 0 failed**
 - `cargo test` (`regression_suite.rs`): **1 passed; 0 failed** (1.62s)

@@ -433,30 +433,41 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        title: const Text('Transactions'),
-        actions: [
-          IconButton(
-            tooltip: 'Self Transfer',
-            onPressed: () => TransactionsScreen.showTransferSheet(context),
-            icon: const Icon(Icons.swap_horiz_rounded),
-          ),
-          IconButton(
-            tooltip: 'Import SMS',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const SmsImportScreen()),
-            ),
-            icon: const Icon(Icons.sms_rounded),
-          ),
-        ],
-      ),
-      body: RuFiPageContainer(
-        maxWidth: 1100,
-        child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      body: SafeArea(
+        child: RuFiPageContainer(
+          maxWidth: 1100,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Transactions',
+                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+                    ),
+                    Row(
+                      children: [
+                        OutlinedButton(
+                          onPressed: () => TransactionsScreen.showTransferSheet(context),
+                          child: const Text('Transfer'),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton(
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const SmsImportScreen()),
+                          ),
+                          child: const Text('Import SMS'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
             child: TextField(
               decoration: const InputDecoration(
                 hintText: 'Search merchant or description...',
@@ -628,6 +639,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   ),
           ),
         ],
+      ),
       ),
       ),
     );

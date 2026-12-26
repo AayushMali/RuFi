@@ -161,24 +161,18 @@ class _AppShellState extends State<AppShell> {
         body: RuFiAmbientBackground(
           child: Column(
             children: [
-              // Top Glass Command Bar (replaces heavy admin sidebar)
+              // Top Glass Command Bar (consistent height & 1px border)
               Container(
-                margin: const EdgeInsets.fromLTRB(20, 14, 20, 6),
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                height: 58,
+                margin: const EdgeInsets.fromLTRB(20, 12, 20, 6),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 decoration: BoxDecoration(
-                  color: surface.withValues(alpha: 0.78),
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: primary.withValues(alpha: 0.3)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: primary.withValues(alpha: 0.14),
-                      blurRadius: 20,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
+                  color: surface.withValues(alpha: 0.72),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
                 ),
                 child: RuFiPageContainer(
-                  maxWidth: 1240,
+                  maxWidth: 1180,
                   child: Row(
                     children: [
                       // Brand Logo
@@ -245,36 +239,30 @@ class _AppShellState extends State<AppShell> {
 
                       // Right Command Actions: Theme Pill, Month Badge, Quick Action, Avatar
                       InkWell(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(10),
                         onTap: () => _openThemeSwitcherSheet(context, state),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                           decoration: BoxDecoration(
-                            color: primary.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: primary.withValues(alpha: 0.35)),
+                            color: Colors.white.withValues(alpha: 0.06),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
                           ),
-                          child: Row(
-                            children: [
-                              Icon(Icons.palette_rounded, size: 15, color: secondary),
-                              const SizedBox(width: 6),
-                              Text(
-                                theme?.name ?? 'Theme',
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                              ),
-                            ],
+                          child: Text(
+                            theme?.name ?? 'Theme',
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textMuted),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      StatusPill(label: state.selectedMonth, color: secondary),
+                      const SizedBox(width: 8),
+                      StatusPill(label: state.selectedMonth, neutral: true),
                       const SizedBox(width: 10),
                       FilledButton.icon(
                         onPressed: () => _openQuickAddSheet(context),
-                        icon: const Icon(Icons.add_rounded, size: 18),
+                        icon: const Icon(Icons.add_rounded, size: 17),
                         label: const Text('Quick Action'),
                         style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                         ),
                       ),
                       const SizedBox(width: 10),
